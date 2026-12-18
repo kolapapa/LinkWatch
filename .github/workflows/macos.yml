@@ -2,8 +2,7 @@ name: macOS
 
 on:
   push:
-    branches: [main]
-    tags: ['v*']
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -17,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    name: Test and package · Apple Silicon
+    name: Verify · Apple Silicon
     runs-on: macos-15
     timeout-minutes: 20
     steps:
@@ -32,8 +31,9 @@ jobs:
           test "$(go env GOARCH)" = arm64
           go mod verify
           go vet ./...
-          go test -race -count=1 ./...
+          go test -tags mygo_updates -race -count=1 ./...
       - name: Build and verify the signed archive
+        if: github.event_name != 'pull_request'
         run: |
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             ./scripts/package.sh "$GITHUB_REF_NAME"
@@ -46,6 +46,7 @@ jobs:
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
         run: go run ./tools/sign "$GITHUB_REF_NAME"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name != 'pull_request'
         with:
           name: LinkWatch-macOS-arm64
           path: |
@@ -55,7 +56,7 @@ jobs:
             dist/LinkWatch-*.tar.gz
             dist/update-darwin-arm64.json
           if-no-files-found: error
-          retention-days: 7
+          retention-days: ${{ github.event_name == 'push' && 1 || 7 }}
           compression-level: 0
 
   release:

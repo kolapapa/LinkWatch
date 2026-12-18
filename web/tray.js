@@ -43,12 +43,6 @@ function node(id, kind, w, h, name, role = "") {
   el.lastElementChild.textContent = name;
   el.className = role;
 }
-function latency(check) {
-  const results = (check?.Results || []).filter((r) => !r.Problem && !r.Aux);
-  return results.length
-    ? Math.round(results.reduce((n, r) => n + r.MS, 0) / results.length)
-    : null;
-}
 function lineSummary(key) {
   const net = state.Net,
     check = state[key],
@@ -182,11 +176,26 @@ function render(s) {
   for (const key of ["monitor", "auto"]) action(key).disabled = !!pending;
   notice(s.Warning || detail || (c.Monitor && n.Guard) || "");
 }
+function latencyBand(ms) {
+  if (ms > 500) return "severe";
+  if (ms > 200) return "slow";
+  if (ms > 100) return "elevated";
+  return "normal";
+}
+
+const metrics = document.querySelector(".metrics");
+$("spark").onpointerover = (event) => {
+  if (event.target.dataset.tip)
+    metrics.dataset.detail = event.target.dataset.tip;
+};
+$("spark").onpointerleave = () => delete metrics.dataset.detail;
+
 function trend(rows, key, begin) {
+  delete metrics.dataset.detail;
   const samples = rows.filter(
     (r) =>
       r.Kind === "巡检" &&
-      r.At >= begin &&
+      r.At > begin &&
       r[key].State &&
       r[key].State !== "unknown",
   );
@@ -202,8 +211,16 @@ function trend(rows, key, begin) {
         ? "var(--amber)"
         : "var(--green)";
   $("quality").textContent = key === "USB" ? "备用线路质量" : "Wi-Fi 质量";
-  document.querySelector(".quality").title =
-    `每柱 2 分钟 · 主检测最高延迟 · ${good} / ${samples.length} 次巡检正常 · 点击查看历史`;
+  const baseline = medianLatency(samples, key);
+  const reference = baseline == null ? "基准 —" : `基准 ${baseline} ms`;
+  $("baseline").textContent = reference;
+  $("spark").classList.toggle("withBaseline", baseline != null);
+  document
+    .querySelector(".quality")
+    .setAttribute(
+      "aria-label",
+      `${$("quality").textContent}，${reference}（近 1 小时正常巡检中位数），每柱 2 分钟最高延迟，${good} / ${samples.length} 次正常，点击查看历史`,
+    );
   const bars = Array.from({ length: 30 }, () => ({ peak: 0, state: "empty" }));
   const severity = ["empty", "ok", "partial", "absent", "down"];
   for (const r of samples) {
@@ -213,16 +230,33 @@ function trend(rows, key, begin) {
     if (severity.indexOf(check.State) > severity.indexOf(bar.state))
       bar.state = check.State;
   }
-  const top = Math.max(1, ...bars.map((b) => b.peak));
+  // Keep the median at mid-height. Compress higher peaks so a timeout-sized
+  // spike cannot flatten the rest of the hour.
+  const scale = baseline ?? Math.max(1, ...bars.map((b) => b.peak));
+  const heightFor = (ms) =>
+    ms <= scale ? 2 + (11 * ms) / scale : 24 - (11 * scale) / ms;
   const time = (i) =>
     new Date((begin + 120 * i) * 1000).toTimeString().slice(0, 5);
   $("spark").innerHTML = bars
     .map(({ peak, state }, i) => {
       const failed = state === "down" || state === "absent";
-      const height = failed ? 24 : 2 + (22 * peak) / top;
+      const height = failed ? 24 : heightFor(peak);
       const note = labels[state] || "无有效样本";
-      const value = peak ? ` · 最高 ${peak} ms` : "";
-      return `<i class="${state}" style="--height:${height.toFixed(1)}px" title="${time(i)}–${time(i + 1)} · ${note}${value}"></i>`;
+      const value = peak ? `最高 ${peak} ms` : "";
+      const delta =
+        peak && baseline != null
+          ? `（${peak > baseline ? "+" : ""}${peak - baseline} ms）`
+          : "";
+      const tip = [
+        `${time(i)}–${time(i + 1)}`,
+        state === "ok" ? "" : note,
+        value,
+        reference + delta,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      const band = state === "ok" ? latencyBand(peak) : state;
+      return `<i class="${band}" style="--height:${height.toFixed(1)}px" data-tip="${tip}"></i>`;
     })
     .join("");
 }

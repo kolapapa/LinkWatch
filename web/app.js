@@ -89,10 +89,6 @@ const when = (sec, date = false) => {
     [d.getHours(), d.getMinutes(), d.getSeconds()].map(pad).join(":")
   );
 };
-const avg = (a) =>
-  a.length ? Math.round(a.reduce((a, b) => a + b, 0) / a.length) : 0;
-const ms = (c) =>
-  avg((c?.Results || []).filter((x) => !x.Aux && !x.Problem).map((x) => x.MS));
 const dot = (c) =>
   `<b class="dot ${labels[c?.State] ? c.State : "empty"}"></b>`;
 let state,
@@ -134,7 +130,7 @@ function panel(k, name) {
   const l = state.Net[k],
     c = state[k],
     active = !!l.Device && l.Device === state.Net.Default,
-    lat = ms(c),
+    lat = latency(c),
     open = $("d" + k)?.open;
   const detail = details(c);
   const stale =
@@ -154,10 +150,7 @@ function trend() {
     ),
     valid = samples.filter((r) => r[line].State !== "unknown"),
     good = valid.filter((r) => r[line].State === "ok");
-  const delays = good
-    .map((r) => ms(r[line]))
-    .filter(Boolean)
-    .sort((a, b) => a - b);
+  const median = medianLatency(samples, line);
   const count = rows.filter((r) => r.At > begin && takeover(r.Action)).length;
   const metrics = [
     [
@@ -165,16 +158,7 @@ function trend() {
       "%",
       "可用样本占比",
     ],
-    [
-      delays.length
-        ? avg([
-            delays[Math.floor((delays.length - 1) / 2)],
-            delays[Math.floor(delays.length / 2)],
-          ])
-        : "—",
-      "ms",
-      "主检测中位耗时",
-    ],
+    [median ?? "—", "ms", "主检测中位耗时"],
     [samples.length, "次", "定时巡检"],
     [count, "次", "自动接管"],
   ];
@@ -218,7 +202,7 @@ function compact(r) {
   return `<div class="logrow"><small>${when(r.At)}</small><span>${dot(r.WiFi)}　${esc(r.Action || r.Kind)} · ${esc(r.Note)}</span><small>${esc(r.Route)}</small></div>`;
 }
 function checkCell(c) {
-  const lag = ms(c);
+  const lag = latency(c);
   return c.State ? dot(c) + (lag ? lag + " ms" : labels[c.State] || "—") : "—";
 }
 function sessions() {

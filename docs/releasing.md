@@ -33,7 +33,7 @@ go test -race -count=1 ./...
 ./scripts/package.sh "v$version"
 ```
 
-3. 提交版本变更，推送到 `main`，确认 [macOS 工作流](https://github.com/kolapapa/LinkWatch/actions/workflows/macos.yml) 通过。若需单独验证，可在 Actions 中点 **Run workflow**，手动运行只生成临时构建产物。
+3. 提交版本变更，推送到 `main`。直接推送分支不会触发构建。以 `main` 为目标的拉取请求会执行依赖校验、静态检查和测试。若需提前验证安装包，可在 [macOS 工作流](https://github.com/kolapapa/LinkWatch/actions/workflows/macos.yml) 点 **Run workflow**，手动构建的临时产物保留 7 天，不发布。
 
 ## 创建发布标签
 
@@ -50,7 +50,7 @@ git tag -a "$tag" -m "LinkWatch $tag"
 git push origin "refs/tags/$tag"
 ```
 
-GitHub Actions 会在 Apple Silicon 托管运行器上执行测试和打包。普通构建只读仓库，产物保留 7 天。只有标签推送才会启动独立的发布任务，使用 GitHub 自动提供的 `GITHUB_TOKEN`，无需个人令牌。发布前再次校验文件摘要、标签和提交，发布后在 [Releases](https://github.com/kolapapa/LinkWatch/releases) 可下载 DMG、ZIP、SHA-256 清单、更新归档和签名清单。
+推送 `vX.Y.Z` 标签后，GitHub Actions 会在 Apple Silicon 托管运行器上执行测试、打包和更新签名。用于传递给发布任务的临时产物保留 1 天，正式 Release 附件不受此期限影响。只有标签推送才会启动独立的发布任务，使用 GitHub 自动提供的 `GITHUB_TOKEN`，无需个人令牌。发布前再次校验文件摘要、标签和提交，发布后在 [Releases](https://github.com/kolapapa/LinkWatch/releases) 可下载 DMG、ZIP、SHA-256 清单、更新归档和签名清单。
 
 - 标签与版本不符时会阻止发布。修复版本后使用新的正确标签。
 - 工作流不运行依赖本机双网环境的 `LINKWATCH_LIVE` 或 `LINKWATCH_UI_TEST`。本地可选测试见[使用指南](guide.md#开发验证)。

@@ -417,16 +417,22 @@ small {
   color: #d7c1ff;
 }
 .quality {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 4px 9px;
+  gap: 8px;
+  margin: 7px 0 9px;
+  padding: 8px 9px;
+  border-radius: 11px;
   justify-content: space-between;
   width: 100%;
   text-align: left;
 }
+.quality:hover {
+  background: var(--soft);
+}
 .quality .stack {
-  gap: 0;
+  gap: 2px;
 }
 .quality strong {
   font-size: 12px;
@@ -441,11 +447,25 @@ small {
   margin: 0 1px;
   height: 24px;
   display: flex;
+  position: relative;
   color: #2f6bff;
+  --guide: #294578;
+}
+.plot.withBaseline::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 12.5px;
+  border-top: 1px dashed var(--guide);
+  filter: drop-shadow(0 1px 0 #ffffff9c);
+  pointer-events: none;
 }
 @media (prefers-color-scheme: dark) {
   .quality .plot {
     color: #83a7ff;
+    --guide: #e5edff;
+  }
+  .plot.withBaseline::after {
+    filter: drop-shadow(0 1px 0 #162139);
   }
 }
 .plot i {
@@ -465,15 +485,43 @@ small {
 .plot .empty {
   color: var(--line);
 }
+.plot .elevated {
+  color: #daa208;
+}
+.plot .slow {
+  color: #ed7616;
+}
+.plot .severe {
+  color: #ef4747;
+}
 .plot .partial {
   color: var(--amber);
 }
 .plot .down,
 .plot .absent {
-  color: var(--red);
+  color: #b9233a;
 }
 .plot i:hover::after {
   opacity: 1;
+  box-shadow: 0 0 0 1px currentColor;
+}
+.metrics[data-detail] {
+  position: relative;
+}
+.metrics[data-detail] .rate {
+  visibility: hidden;
+}
+.metrics[data-detail]::after {
+  content: attr(data-detail);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 11.5px;
+  color: #fff;
+  line-height: 1.35;
+  text-align: center;
+  pointer-events: none;
 }
 .quality .i {
   width: 13px;
