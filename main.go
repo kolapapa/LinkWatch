@@ -193,7 +193,7 @@ func runUI(e *engine) {
 		tray.SetAccessibilityLabel("LinkWatch · 双网守望")
 		panel.main, panel.show, panel.tray = w, show, tray
 		tray.OnClick(panel.Toggle)
-		tray.OnRightClick(show)
+		tray.OnRightClick(panel.Toggle)
 		mygo.Updater.ConfirmStart()
 		if updates.Status().Phase != "disabled" {
 			go updates.schedule(ctx)

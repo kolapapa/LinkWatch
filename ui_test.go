@@ -108,17 +108,24 @@ func TestMain(m *testing.M) {
 					os.WriteFile(path, b, 0600)
 				}
 			}
+			w.Hide()
 			eval(`window.mygo.call('Panel.Toggle');true`)
 			select {
 			case popup := <-flyouts:
-				if !testMenu(popup) {
+				if !testMenu(popup) || w.IsVisible() {
+					fmt.Println("menu failed or raised the hidden main window")
 					return
 				}
+				popup.Page().Eval(`action('updates').click();true`)
 			case <-time.After(6 * time.Second):
 				fmt.Println("menu did not open")
 				return
 			}
 			if !wait(`!$('prefs').hidden && $('currentVersion').textContent === $('version').textContent && !!$('updateMessage').textContent`) {
+				return
+			}
+			if !w.IsVisible() {
+				fmt.Println("explicit navigation did not reopen the main window")
 				return
 			}
 			fmt.Println("menu opened software updates")

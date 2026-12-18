@@ -48,6 +48,5 @@ func testMenu(popup *mygo.Window) bool {
 		fmt.Println("menu takeover failed", ok, err)
 		return false
 	}
-	page.Eval(`action('updates').click();true`)
 	return true
 }

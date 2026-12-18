@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+
 	"github.com/egoist/mygo"
 )
 
@@ -24,7 +25,8 @@ func (p *Panel) Toggle() {
 		w := mygo.NewFlyout(mygo.FlyoutOptions{
 			Tray: p.tray, URL: "/tray.html", Placement: mygo.PlacementBottom,
 			Width: 348, Height: 495, FitContent: true, MinWidth: 348, MaxWidth: 348, MaxHeight: 610,
-			Focusable: true, Popover: true,
+			// A tray NSPopover activates the whole app, raising the main window too.
+			Focusable: true, Shadow: true, CornerRadius: 18, Gap: 5, Vibrancy: mygo.VibrancyPopover,
 		})
 		p.popup = w
 		w.OnClosed(func() {
