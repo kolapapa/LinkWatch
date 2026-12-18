@@ -203,20 +203,28 @@ function trend(rows, key, begin) {
         : "var(--green)";
   $("quality").textContent = key === "USB" ? "备用线路质量" : "Wi-Fi 质量";
   document.querySelector(".quality").title =
-    `主检测延迟 · ${good} / ${samples.length} 次巡检正常 · 点击查看历史`;
-  const max = Math.max(1, ...samples.map((r) => latency(r[key]) || 0));
-  let previous = null,
-    svg = "";
+    `每柱 2 分钟 · 主检测最高延迟 · ${good} / ${samples.length} 次巡检正常 · 点击查看历史`;
+  const bars = Array.from({ length: 30 }, () => ({ peak: 0, state: "empty" }));
+  const severity = ["empty", "ok", "partial", "absent", "down"];
   for (const r of samples) {
-    const ms = latency(r[key]),
-      x = 2 + ((r.At - begin) * 140) / 3600,
-      y = ms == null ? 3 : 28 - (ms / max) * 24;
-    if (ms != null && previous && r.At - previous.at <= (r.Interval || 60) + 20)
-      svg += `<path d="M${previous.x} ${previous.y}L${x} ${y}" stroke="currentColor" stroke-width="1.7"/>`;
-    svg += `<circle cx="${x}" cy="${y}" r="${ms == null ? 2 : 1.1}" fill="${ms == null ? "var(--red)" : "currentColor"}"/>`;
-    previous = ms == null ? null : { x, y, at: r.At };
+    const bar = bars[Math.min(29, Math.floor((r.At - begin) / 120))];
+    const check = r[key];
+    bar.peak = Math.max(bar.peak, latency(check) ?? 0);
+    if (severity.indexOf(check.State) > severity.indexOf(bar.state))
+      bar.state = check.State;
   }
-  $("spark").innerHTML = svg;
+  const top = Math.max(1, ...bars.map((b) => b.peak));
+  const time = (i) =>
+    new Date((begin + 120 * i) * 1000).toTimeString().slice(0, 5);
+  $("spark").innerHTML = bars
+    .map(({ peak, state }, i) => {
+      const failed = state === "down" || state === "absent";
+      const height = failed ? 24 : 2 + (22 * peak) / top;
+      const note = labels[state] || "无有效样本";
+      const value = peak ? ` · 最高 ${peak} ms` : "";
+      return `<i class="${state}" style="--height:${height.toFixed(1)}px" title="${time(i)}–${time(i + 1)} · ${note}${value}"></i>`;
+    })
+    .join("");
 }
 function paintRates() {
   const speed = liveRates?.OK && active ? liveRates[active] : null;
