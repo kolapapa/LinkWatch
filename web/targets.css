@@ -1,0 +1,225 @@
+#editTargets,
+#editRounds {
+  font-size: 12px;
+  padding: 7px 10px;
+  color: var(--accent);
+  background: var(--sub);
+  border: none;
+  box-shadow: none;
+}
+#inspector .moreRules {
+  justify-content: flex-start;
+  font-size: 12px;
+  margin-top: -3px;
+}
+#options {
+  width: min(840px, 94vw);
+  max-width: none;
+  max-height: none;
+  height: min(688px, 92vh);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--fg);
+  box-shadow: 0 22px 80px #07153438;
+  overflow: hidden;
+}
+#options[open] {
+  display: flex;
+  flex-direction: column;
+}
+#options::backdrop {
+  background: #07153455;
+  backdrop-filter: blur(3px);
+}
+.optionsTop,
+.optionsBottom {
+  padding: 14px 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+}
+.optionsTop {
+  border-bottom: 1px solid var(--line);
+}
+.optionsBottom {
+  border-top: 1px solid var(--line);
+}
+.optionsBottom button {
+  flex: none;
+}
+#optionNote {
+  font-size: 12px;
+  color: var(--muted);
+  flex: 1;
+  line-height: 1.6;
+}
+#optionNote.error {
+  color: var(--red);
+  font-weight: 600;
+}
+.optionsBody {
+  padding: 16px 20px;
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+}
+#options p {
+  margin-top: 5px;
+  font-size: 12px;
+}
+#options select,
+#options input[type="text"] {
+  font: inherit;
+  font-size: 12px;
+  background: var(--card);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  min-width: 0;
+  padding: 7px 8px;
+  box-shadow: none;
+}
+#options input[type="text"] {
+  font:
+    12px ui-monospace,
+    Menlo,
+    monospace;
+  width: 100%;
+  padding: 8px;
+}
+#options input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+#targetList {
+  margin: 12px 0;
+}
+.targetRow {
+  display: grid;
+  grid-template-columns: 25px 92px minmax(0, 1fr) 105px 40px;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.targetRow[data-mode="vote"] {
+  background: color-mix(in srgb, var(--sub) 62%, transparent);
+}
+.targetRow[data-mode="off"] input {
+  opacity: 0.65;
+}
+.targetRow .targetIndex {
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+}
+.targetRow[data-mode="vote"] .targetIndex {
+  color: var(--accent);
+  font-weight: 600;
+}
+.targetRow .addressGroup {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.targetRow .addressGroup .server {
+  max-width: 160px;
+}
+.targetRow button {
+  color: var(--muted);
+  font-size: 12px;
+}
+.targetRow button:hover {
+  color: var(--red);
+}
+.targetRow:first-child {
+  border-radius: 9px 9px 0 0;
+}
+.targetHelp {
+  display: block;
+  margin-top: 12px;
+  line-height: 1.75;
+}
+#roundCards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.roundCard {
+  background: var(--bg);
+  padding: 14px 16px;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.roundCard h2 {
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+.roundCard h2 span {
+  color: var(--accent);
+  font-size: 12px;
+}
+.roundCard label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.roundCard select {
+  width: 53%;
+}
+.roundCard small {
+  color: var(--accent);
+  margin-top: auto;
+}
+.roundCard select:disabled {
+  color: var(--muted) !important;
+}
+@media (max-width: 945px) {
+  .ruleHeading {
+    gap: 7px;
+    padding-inline: 10px;
+  }
+  #editTargets,
+  #editRounds {
+    padding-inline: 7px;
+  }
+  .targetRow {
+    gap: 6px;
+  }
+  .targetRow .addressGroup .server {
+    max-width: 140px;
+  }
+}
+#backup {
+  max-width: 320px;
+  min-width: 0;
+}
+#alias {
+  font: inherit;
+  font-size: 13px;
+  width: 200px;
+  padding: 8px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--fg);
+}
+#alias:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+#alias:disabled {
+  opacity: 0.5;
+}

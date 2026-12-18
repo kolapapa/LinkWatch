@@ -1,0 +1,16 @@
+/build/
+/prototypes/
+/dist/
+.DS_Store
+.env
+.env.*
+*.p12
+*.key
+*.mobileprovision
+*.app/
+*.zip
+*.jsonl
+*.csv
+/settings.json*
+/restore.json
+/window-state.json

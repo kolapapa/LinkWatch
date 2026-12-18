@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'"
+    />
+    <title>LinkWatch · 双网守望</title>
+    <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="policy.css" />
+    <link rel="stylesheet" href="targets.css" />
+  </head>
+  <body>
+    <aside>
+      <div class="brand">
+        <svg viewBox="0 0 38 38" fill="none">
+          <rect width="38" height="38" rx="12" fill="#365ff5" />
+          <path
+            d="M6 20h7l4-10 5 18 4-10h6"
+            stroke="white"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="3"
+          /></svg
+        >LinkWatch
+      </div>
+      <nav>
+        <button data-tab="home" class="selected">
+          <i data-icon="home"></i>网络概览</button
+        ><button data-tab="log"><i data-icon="history"></i>连接历史</button
+        ><button data-tab="settings"><i data-icon="flow"></i>切换策略</button
+        ><button data-tab="prefs"><i data-icon="settings"></i>偏好设置</button>
+      </nav>
+      <div class="space"></div>
+      <div class="switchbox">
+        <div>
+          定时监测<button
+            role="switch"
+            data-setting="monitor"
+            aria-label="定时监测"
+          ></button>
+        </div>
+        <div>
+          自动切换<button
+            role="switch"
+            data-setting="auto"
+            aria-label="自动切换"
+          ></button>
+        </div>
+      </div>
+      <div class="footer">
+        <div class="statusLine">
+          <span id="mode">读取中</span>
+          <small id="version" title="LinkWatch 当前版本"></small>
+        </div>
+        <small id="countdown"></small>
+      </div>
+    </aside>
+    <main>
+      <header>
+        <div>
+          <h1 id="pageTitle">网络概览</h1>
+          <small id="updated">正在读取本机网络</small>
+        </div>
+        <div class="space"></div>
+        <div class="heading" id="ruleTools" inert hidden>
+          <small id="draftState"></small
+          ><button class="text" id="useDefaults">恢复默认值</button
+          ><button class="outline" id="discardRules">撤销更改</button
+          ><button class="primary" id="saveRules">保存策略</button>
+        </div>
+        <button id="check" class="primary">
+          <i data-icon="pulse"></i><span>立即诊断</span>
+        </button>
+      </header>
+      <div id="installNotice" hidden>
+        <strong>请从「应用程序」打开 LinkWatch</strong>
+        <div>
+          直接从下载目录或磁盘映像运行，菜单栏图标可能消失。请退出
+          LinkWatch，将它拖入「应用程序」后重新打开。安装前会保留 Dock 图标。
+        </div>
+      </div>
+      <div id="warning" role="alert" hidden></div>
+      <div id="guard" hidden></div>
+      <section id="home">
+        <div class="panels" id="links"></div>
+        <article id="trend">
+          <div class="heading">
+            <h2>连接质量</h2>
+            <div class="segment">
+              <button data-line="WiFi" class="selected">Wi-Fi</button
+              ><button data-line="USB" class="backupName">备用线路</button>
+            </div>
+            <div class="space"></div>
+            <div id="periods" class="segment">
+              <button data-period="1" class="selected">1 小时</button
+              ><button data-period="24">24 小时</button
+              ><button data-period="168">7 天</button>
+            </div>
+          </div>
+          <div id="metrics"></div>
+          <div id="strip"></div>
+          <div class="axis">
+            <span id="from"></span
+            ><span class="legend"
+              ><b class="ok"></b>可用<b class="partial"></b>异常<b
+                class="down"
+              ></b
+              >故障<b class="absent"></b>未连接<b class="empty"></b>无样本</span
+            ><span>现在</span>
+          </div>
+        </article>
+        <article>
+          <div class="heading">
+            <h2>最近动态</h2>
+            <div class="space"></div>
+            <button data-tab="log" class="text">全部记录 →</button>
+          </div>
+          <div id="recent"></div>
+        </article>
+      </section>
+      <section id="log" hidden>
+        <div class="bar">
+          <div id="filters" class="segment">
+            <button class="selected" data-filter="all">全部</button
+            ><button data-filter="sessions">时段</button
+            ><button data-filter="bad">异常</button
+            ><button data-filter="route">出口变化</button
+            ><button data-filter="event">事件</button>
+          </div>
+          <div class="space"></div>
+          <button class="outline" id="export">导出 CSV</button
+          ><button class="text danger" id="clear">清空</button>
+        </div>
+        <article>
+          <div class="heading">
+            <h2>最近 7 天</h2>
+            <small id="total"></small>
+          </div>
+          <p id="sessionNote" hidden>
+            按巡检时的默认出口和 Wi-Fi
+            状态合并，显示首末样本间隔。长时间无样本会分段，不计为断网。
+          </p>
+          <div class="tablehead line" id="columnNames">
+            <span>日期与时间</span><span>默认出口</span><span>Wi-Fi</span
+            ><span class="backupName">备用线路</span
+            ><span>事件 / 判断依据</span>
+          </div>
+          <div id="entries"></div>
+          <div class="bar pager">
+            <button id="prev" class="outline">上一页</button
+            ><small id="page"></small
+            ><button id="next" class="outline">下一页</button>
+          </div>
+        </article>
+      </section>
+      <section id="settings" inert hidden>
+        <article id="ruleCard">
+          <div class="heading ruleHeading">
+            <div class="segment">
+              <button id="previewMode" class="selected">模拟推演</button
+              ><button id="actualMode">最近巡检</button>
+            </div>
+            <div class="space"></div>
+            <button class="outline" id="editTargets">检测目标与协议</button
+            ><button class="outline" id="editRounds">轮次规则</button>
+          </div>
+          <div class="editor">
+            <div id="flow" role="group" aria-label="切换逻辑图"></div>
+            <div id="inspector"></div>
+          </div>
+          <div id="decision">
+            <span id="decisionRoute"></span
+            ><span id="decisionWhy" aria-live="polite"></span>
+            <div class="space"></div>
+            <span id="liveRate" hidden></span><small id="decisionNext"></small>
+          </div>
+        </article>
+        <article id="simulator">
+          <div class="heading">
+            <h2>场景推演</h2>
+            <select id="scene" aria-label="选择模拟场景">
+              <option value="outage">断网 → 接管 → 恢复</option>
+              <option value="flap">Wi-Fi 间歇故障</option>
+              <option value="weak">只有一项可达</option>
+              <option value="spare">备用也断网</option>
+              <option value="vpn">VPN 接管公网</option>
+              <option value="unplug">接管中拔线</option>
+              <option value="custom" disabled>自定义序列</option>
+            </select>
+            <div class="space"></div>
+            <button id="restart" class="text">从头看</button
+            ><button id="back" class="outline">上一轮</button
+            ><button id="forward" class="primary">下一轮</button>
+          </div>
+          <p class="simGuide">
+            选场景，点任一轮，在上图查看切换或等待的原因。时间从第一轮算起，推演不会改变真实网络。
+          </p>
+          <div id="frames" role="group" aria-label="选择模拟轮次"></div>
+          <div class="roundSummary">
+            <span id="roundNumber"></span>
+            <span id="roundFacts" aria-live="polite"></span>
+            <button
+              id="editTrial"
+              class="text"
+              aria-expanded="false"
+              aria-controls="trialEditor"
+            >
+              修改本轮条件
+            </button>
+          </div>
+          <div id="trialEditor" hidden>
+            <small
+              >设置本轮每条线路能访问的目标数。改动会重新计算本轮和后续轮次，不会保存到策略。</small
+            >
+            <div class="inputs">
+              <label
+                >Wi-Fi
+                <select
+                  id="trialWifi"
+                  aria-label="模拟 Wi-Fi 可达项数"
+                ></select></label
+              ><label
+                ><span class="backupName">备用线路</span>
+                <select
+                  id="trialUSB"
+                  aria-label="模拟备用线路可达项数"
+                ></select></label
+              ><label
+                ><input type="checkbox" id="trialVPN" /> VPN 接管公网</label
+              >
+              <div class="space"></div>
+              <button id="addRound" class="text">＋ 插入一轮</button
+              ><button id="removeRound" class="text">删除本轮</button>
+              <button id="resetTrial" class="text" hidden>还原场景</button>
+            </div>
+          </div>
+        </article>
+        <article id="liveSummary" hidden>
+          <h2>本机最近一次定时判断</h2>
+          <p id="liveNote"></p>
+        </article>
+      </section>
+      <section id="prefs" hidden>
+        <article>
+          <h2>监测与接管</h2>
+          <div class="row">
+            <div>
+              自动切换<small
+                >按「切换策略」中已保存的条件判断。仅观察时不改动网络优先级。</small
+              >
+            </div>
+            <button
+              role="switch"
+              data-setting="auto"
+              aria-label="允许自动切换"
+            ></button>
+          </div>
+          <div class="row">
+            <div>
+              备用线路<small
+                >自动识别：按 macOS 服务顺序，选第一个有 IPv4 地址和网关、且不是
+                Wi-Fi、VPN 或网桥的网络服务（USB 网卡、iPhone
+                共享、有线网等）。设备多时建议手动指定。</small
+              >
+            </div>
+            <select id="backup" aria-label="备用线路"></select>
+          </div>
+          <div class="row">
+            <div>
+              显示名称<small
+                >只在 LinkWatch 中显示，不修改 macOS 网络设置。当前服务：<span
+                  id="aliasTarget"
+                ></span
+                >。留空恢复原名。</small
+              >
+            </div>
+            <input
+              id="alias"
+              type="text"
+              maxlength="24"
+              spellcheck="false"
+              autocomplete="off"
+              placeholder="例如 F50pro"
+              aria-label="备用线路显示名称"
+            />
+          </div>
+          <div class="row">
+            <div>
+              设备图标<small
+                >网络概览和切换策略共用此图标。默认按服务名自动识别（带 A
+                的按钮），识别不准可手动选。</small
+              >
+            </div>
+            <div id="iconChoice"></div>
+          </div>
+          <div class="row">
+            <div>
+              备用线路巡检<small
+                >空闲时约每 15
+                分钟检查一次备用线路，补充历史。会消耗少量套餐流量，默认关闭。</small
+              >
+            </div>
+            <button
+              role="switch"
+              data-setting="standby"
+              aria-label="备用线路巡检"
+            ></button>
+          </div>
+          <div class="row">
+            <div>
+              系统通知<small
+                >状态变化与切换时提醒，首次发送可能需要授权。</small
+              >
+            </div>
+            <button
+              role="switch"
+              data-setting="notify"
+              aria-label="系统通知"
+            ></button>
+          </div>
+          <div class="row">
+            <div>
+              登录时启动<small
+                >以菜单栏模式运行。关闭窗口后仍监测，退出应用才停止。</small
+              >
+            </div>
+            <button
+              role="switch"
+              data-setting="login"
+              aria-label="登录时启动"
+            ></button>
+          </div>
+        </article>
+        <article>
+          <h2>VPN 与代理</h2>
+          <p id="environment"></p>
+          <div class="row">
+            <div>
+              允许分流 VPN 下切换<small
+                >例如仅用于内网的
+                Tailscale。开启后仍需公网路由与物理出口一致。</small
+              >
+            </div>
+            <button
+              role="switch"
+              data-setting="allowSplitVPN"
+              aria-label="允许分流 VPN 下切换"
+            ></button>
+          </div>
+          <div class="row">
+            <div>
+              允许本机代理下切换<small
+                >适用于指向 127.0.0.1 或 localhost 的系统代理，如 Clash
+                系统代理模式。</small
+              >
+            </div>
+            <button
+              role="switch"
+              data-setting="allowLocalProxy"
+              aria-label="允许本机代理下切换"
+            ></button>
+          </div>
+          <p>
+            这两个选项不会开启自动切换。换网可能中断 VPN
+            或代理连接，重连由客户端负责。隧道接管默认出口或公网路由不一致时，不主动接管。
+          </p>
+        </article>
+        <article>
+          <h2>检测规则与保护</h2>
+          <p>
+            在「切换策略 →
+            检测目标与协议」中设置两条线路共用的目标。每条线路独立绑定网卡，默认用该接口的
+            IPv4 DNS。网页只发 HEAD，成功、站内 HTTPS 跳转或 403
+            计为可达。手动诊断不计入轮次。
+          </p>
+          <p>
+            仅诊断目标在异常或手动诊断时检测，不参与判断。自定义 DNS
+            只影响该项查询，不修改系统 DNS。Ping 丢包不能单独触发切换。
+          </p>
+          <p>
+            探测不经过 Mac 的 HTTP 或 SOCKS 代理，备用设备（如随身 Wi-Fi
+            路由）上的分流规则仍可能生效。认证跳转、网卡身份不明或其他出口介入时不主动接管。自动模式只临时改变服务优先级，可能中断已有连接。macOS
+            在 Wi-Fi 断开后自行使用蜂窝网不受该开关限制。
+          </p>
+        </article>
+        <article>
+          <h2>本地数据</h2>
+          <p>
+            最近 7
+            天的探测与切换记录存放在本机。暂停和休眠不会补造样本。保存检测目标、协议、网络状态、耗时和判断原因，不保存路由器密码、浏览内容或
+            Wi-Fi 名称。应用不运行带宽测速。
+          </p>
+        </article>
+      </section>
+    </main>
+    <dialog id="options" aria-label="编辑策略草稿">
+      <div class="heading optionsTop">
+        <div class="segment">
+          <button id="targetsTab">检测目标与协议</button
+          ><button id="roundsTab">轮次规则</button>
+        </div>
+        <div class="space"></div>
+        <small id="optionTotals"></small>
+      </div>
+      <div class="optionsBody">
+        <div id="targetPane">
+          <div class="heading">
+            <h2>两条线路分别检测</h2>
+            <div class="space"></div>
+            <button id="addTarget" class="primary">＋ 添加目标</button>
+          </div>
+          <p>
+            每个参与判断的目标算一票。仅诊断项只在异常或手动诊断时运行，停用项不会发请求。
+          </p>
+          <div id="targetList"></div>
+          <small class="targetHelp"
+            >网页填写公网域名或 IPv4，可附路径，不带参数、凭据或端口。DNS 查询 A
+            记录，服务器留空即使用对应网卡 DNS。ICMP 支持域名或 IPv4，gateway
+            代表本机该线路的网关（仅诊断）。地址会保存在本机历史，请勿填写敏感内容。</small
+          >
+        </div>
+        <div id="roundPane" hidden>
+          <div id="roundCards"></div>
+          <small class="targetHelp"
+            >窗口模式从第一轮开始累计，不必等窗口填满，但本轮也必须命中。若结果不确定、网络环境发生变化或保存策略，将重新计数。手动诊断不计入轮次。</small
+          >
+        </div>
+      </div>
+      <div class="optionsBottom">
+        <div id="optionNote" role="status"></div>
+        <button class="outline" id="cancelOptions">取消</button
+        ><button class="primary" id="applyOptions">应用到草稿</button>
+      </div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+    <script src="devices.js"></script>
+    <script src="app.js"></script>
+    <script src="targets.js"></script>
+    <script src="policy.js"></script>
+  </body>
+</html>
