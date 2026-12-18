@@ -26,13 +26,21 @@ LinkWatch 常驻 macOS 菜单栏，分别通过两张网卡检查网络。主线
 1. 从 [GitHub Releases](https://github.com/kolapapa/LinkWatch/releases/latest) 下载 `.dmg`，打开后将 **LinkWatch.app 拖入「应用程序」**。下载 ZIP 时，解压后同样拖入该目录。
 2. 推出磁盘映像，从「应用程序」打开 LinkWatch。点击「立即诊断」，确认 Wi-Fi 和备用线路都能访问检测目标。
 3. 在「偏好设置」确认备用设备。可以指定 USB 共享热点、随身 Wi-Fi 或有线网卡，并为它设置应用内别名和插图。
-4. 想让 LinkWatch 接管时，再开启侧栏的「自动切换」。关掉窗口后，点击菜单栏上的脉冲图标即可重新打开。
+4. 想让 LinkWatch 接管时，再开启侧栏的「自动切换」。关闭主窗口后，左键点菜单栏的脉冲图标展开控制面板，右键直接打开主窗口。
 
 > [!IMPORTANT]
 > 安装包使用 macOS 临时签名，尚未经过 Apple 公证。请先确认下载来源并核对 [SHA-256](docs/releasing.md#校验下载文件)。如系统拦截，可在确认信任后使用「系统设置 → 隐私与安全性 → 仍要打开」。
 
 > [!TIP]
 > **菜单栏里找不到 LinkWatch？** 从下载目录或磁盘映像直接运行时，Dimble 等菜单栏管理器可能无法恢复被隐藏的图标。请先退出旧副本，再打开 `/Applications/LinkWatch.app`。如果仍被折叠，请检查菜单栏管理器的隐藏分区。
+
+## 菜单栏与软件更新
+
+<p align="center"><img src="docs/images/menu.webp" alt="LinkWatch 菜单。Wi-Fi 为当前出口，备用设备待命，定时监测开启，自动切换关闭。" width="348"></p>
+
+展开菜单可查看当前出口、上下行速率、检测延迟和最近一小时的可用率。点设备看线路详情，点曲线打开连接历史。菜单收起后停止采样速率，定时巡检继续运行。
+
+从 **v0.7.0** 起，默认在 Wi-Fi 正常时从 GitHub Releases 自动获取稳定版。应用使用内置公钥验证更新签名，在退出时安装。点菜单里的「更新」可手动检查、重启安装或关闭自动更新。旧版本请先手动升级一次。
 
 ## 试一次断网推演
 
@@ -76,6 +84,6 @@ go test -race -count=1 ./...
 ./scripts/package.sh
 ```
 
-`build/LinkWatch.app` 用于开发，`dist/` 存放 DMG、ZIP 和校验文件。打包脚本使用临时目录，不会替换正在运行的应用。
+`build/LinkWatch.app` 用于开发，`dist/` 存放 DMG、ZIP、自动更新归档和校验文件。打包脚本使用临时目录，不会替换正在运行的应用。
 
 [GitHub Actions](.github/workflows/macos.yml) 在 `main` 和拉取请求上测试、打包。推送与 `Info.plist` 版本一致的 `vX.Y.Z` 标签后，工作流会自动创建 GitHub Release。详见[发版与校验](docs/releasing.md)。

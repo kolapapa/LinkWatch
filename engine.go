@@ -52,7 +52,7 @@ func newEngine(dir string) (*engine, error) {
 		return nil, err
 	}
 	e := &engine{
-		cfg:     settings{Monitor: true, AllowLocalProxy: true, Rules: defaults()},
+		cfg:     settings{Monitor: true, AutoUpdate: true, AllowLocalProxy: true, Rules: defaults()},
 		history: archive{dir: dir}, sw: switcher{dir: dir, apply: reorder},
 		measure: probe, refresh: make(chan struct{}, 1),
 	}
@@ -303,6 +303,14 @@ func (e *engine) configure(key string, val int) error {
 	on := val == 1
 	v := e.state()
 	switch key {
+	case "autoUpdate":
+		cfg.AutoUpdate = on
+		if err := saveJSON(e.configPath(), cfg); err != nil {
+			return err
+		}
+		e.cfg = cfg
+		e.publish(v)
+		return nil
 	case "monitor":
 		cfg.Monitor = on
 		if !on {

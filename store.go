@@ -18,6 +18,7 @@ const week = 7 * 24 * time.Hour
 
 type settings struct {
 	Monitor, Auto, Notify, Standby bool
+	AutoUpdate                     bool
 	AllowSplitVPN, AllowLocalProxy bool
 	Backup                         string `json:",omitempty"`
 	// Aliases maps macOS network service names to names shown in LinkWatch.

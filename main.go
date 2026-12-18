@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"errors"
 	"io/fs"
@@ -80,8 +81,10 @@ func (d *Desk) SetIcon(name, kind string) error   { return d.app.setIcon(name, k
 
 // Rates reports both lines' live throughput, measured from interface counters.
 func (d *Desk) Rates() rates {
-	n := d.app.state().Net
-	s, ok := traffic.sample(n.WiFi.Device, n.USB.Device)
+	return traffic.rates(d.app.state().Net)
+}
+func (m *meter) rates(n network) rates {
+	s, ok := m.sample(n.WiFi.Device, n.USB.Device)
 	return rates{WiFi: s[0], USB: s[1], OK: ok}
 }
 func (d *Desk) Change(key string, value int) error {
@@ -131,6 +134,12 @@ func runUI(e *engine) {
 	e.view.NeedsInstall = needsInstall
 	d := &Desk{e}
 	mygo.Bind(d)
+	panel := &Panel{desk: d, traffic: meter{read: readCounters}}
+	updates := &Updates{app: e}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	mygo.Bind(panel)
+	mygo.Bind(updates)
 	web, _ := fs.Sub(files, "web")
 	mygo.SetFrontend(web)
 	mygo.App.SetActivationPolicy(mygo.ActivationPolicyAccessory)
@@ -142,6 +151,7 @@ func runUI(e *engine) {
 		}
 	}
 	mygo.App.WhenReady(func() {
+		updates.init()
 		url := "/"
 		if slices.Contains(os.Args[1:], "--strategy") {
 			url = "/#strategy"
@@ -174,74 +184,25 @@ func runUI(e *engine) {
 				show()
 			}
 		})
-		name := "LinkWatch " + versionLabel()
-		status := &mygo.MenuItem{Label: name + " · 读取中", Disabled: true}
-		action := func(label string, f func() error) *mygo.MenuItem {
-			return &mygo.MenuItem{Label: label, Click: func(*mygo.MenuItem, *mygo.Window) {
-				go func() {
-					if err := f(); err != nil {
-						mygo.Dialog.Error("LinkWatch", err.Error())
-					}
-				}()
-			}}
-		}
-		toggle := func(key string, enabled func(snapshot) bool) *mygo.MenuItem {
-			return action(key, func() error {
-				on := 1
-				if enabled(e.state()) {
-					on = 0
-				}
-				return d.Change(key, on)
-			})
-		}
-		monitor := toggle("monitor", func(s snapshot) bool { return s.Config.Monitor })
-		auto := toggle("auto", func(s snapshot) bool { return s.Config.Auto || s.Owned })
-		menu := mygo.NewMenu([]*mygo.MenuItem{
-			status, mygo.Separator(),
-			{Label: "打开双网守望", Click: func(*mygo.MenuItem, *mygo.Window) { show() }},
-			action("立即诊断两条线路", d.Check), mygo.Separator(), monitor, auto, mygo.Separator(),
-			{Label: "退出 LinkWatch", Click: func(*mygo.MenuItem, *mygo.Window) { mygo.App.Quit() }},
-		})
-		tray, err := mygo.NewTray(mygo.TrayOptions{ID: "linkwatch", Icon: icon, IconIsTemplate: true, ToolTip: "LinkWatch", Menu: menu})
+		tray, err := mygo.NewTray(mygo.TrayOptions{ID: "linkwatch", Icon: icon, IconIsTemplate: true, ToolTip: "LinkWatch"})
 		if err != nil {
 			mygo.Dialog.Error("菜单栏初始化失败", err.Error())
 			mygo.App.Quit()
 			return
 		}
 		tray.SetAccessibilityLabel("LinkWatch · 双网守望")
+		panel.main, panel.show, panel.tray = w, show, tray
+		tray.OnClick(panel.Toggle)
+		tray.OnRightClick(show)
+		mygo.Updater.ConfirmStart()
+		if updates.Status().Phase != "disabled" {
+			go updates.schedule(ctx)
+		}
 		go func() {
 			for range e.refresh {
 				s := e.state()
-				mygo.RunOnMain(func() {
-					label := "—"
-					switch {
-					case s.Route == "Wi-Fi":
-						label = "Wi-Fi"
-					case s.Net.USB.Device != "" && s.Net.Default == s.Net.USB.Device:
-						label = "备用"
-					}
-					if !s.Config.Monitor {
-						label = "暂停"
-					} else if s.WiFi.State == down && !s.Owned {
-						label += " !"
-					}
-					tray.SetTitle(label)
-					tray.SetToolTip(s.Message)
-					status.SetLabel(name + " · " + s.Route)
-					subtitle := s.Message
-					if s.Net.Guard != "" && s.Config.Monitor {
-						subtitle = s.Net.Guard
-					}
-					status.SetSubtitle(subtitle)
-					monitor.SetLabel("开始监测")
-					if s.Config.Monitor {
-						monitor.SetLabel("暂停监测并解除接管")
-					}
-					auto.SetLabel("开启自动切换…")
-					if s.Config.Auto || s.Owned {
-						auto.SetLabel("关闭自动切换并恢复")
-					}
-				})
+				updates.networkChanged(s)
+				tray.SetToolTip("LinkWatch " + versionLabel() + " · " + s.Route + " · " + s.Message)
 				changed.Broadcast("state")
 			}
 		}()

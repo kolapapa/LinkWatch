@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LinkWatch · 双网守望</title>
+    <link rel="stylesheet" href="tray.css" />
+  </head>
+  <body>
+    <main aria-label="双网守望">
+      <div class="hero">
+        <div class="heroHead">
+          <button class="brand" data-act="updates" title="软件更新">
+            <span class="mark" data-icon="pulse"></span>LinkWatch
+            <small id="version"></small></button
+          ><button class="status" data-act="home">
+            <span class="dot"></span><span id="status">读取中</span>
+          </button>
+        </div>
+        <div class="map">
+          <svg viewBox="0 0 304 151" aria-hidden="true">
+            <path
+              id="wifiWire"
+              d="M62 71H78Q88 71 88 61V40Q88 30 98 30H123M182 30H206Q216 30 216 40V61Q216 71 226 71H245"
+            />
+            <path
+              id="usbWire"
+              d="M62 71H78Q88 71 88 81V104Q88 114 98 114H122M182 114H206Q216 114 216 104V81Q216 71 226 71H245"
+            />
+            <path id="otherWire" d="M62 71H245" />
+            <path id="flow" class="wire flow" />
+          </svg>
+          <button
+            id="mac"
+            data-act="home"
+            style="left: 10.8%; top: 51%"
+          ></button>
+          <button
+            id="wifi"
+            data-act="wifi"
+            style="left: 50%; top: 23.5%"
+          ></button>
+          <button id="usb" data-act="usb" style="left: 50%; top: 80%"></button>
+          <button
+            id="globe"
+            data-act="log"
+            style="left: 89.5%; top: 51%"
+          ></button>
+        </div>
+        <div class="metrics">
+          <span class="rate" title="当前出口下载速率"
+            ><i data-icon="down"></i><span id="down">—</span
+            ><small>Mbps</small></span
+          ><span class="rate" title="当前出口上传速率"
+            ><i data-icon="up"></i><span id="up">—</span
+            ><small>Mbps</small></span
+          ><span class="rate" title="最近一次主检测的平均耗时"
+            ><i data-icon="pulse"></i><span id="latency">—</span
+            ><small>ms</small></span
+          >
+        </div>
+      </div>
+      <div class="body">
+        <div id="notice" class="notice" hidden role="status"></div>
+        <button class="quality" data-act="log">
+          <span class="stack"
+            ><strong id="quality">连接质量</strong
+            ><small>最近 1 小时</small></span
+          ><span class="plot blue"
+            ><svg
+              viewBox="0 0 144 31"
+              id="spark"
+              aria-hidden="true"
+            ></svg></span
+          ><span class="stack" style="text-align: right"
+            ><span class="qualityPct" id="percent">—</span
+            ><small>可用率</small></span
+          ><span data-icon="next"></span>
+        </button>
+        <div class="twin">
+          <button class="primary" data-act="check">
+            <span data-icon="pulse"></span
+            ><span id="check">立即诊断</span></button
+          ><button class="secondary" data-act="home">
+            <span data-icon="home"></span>打开主窗口
+          </button>
+        </div>
+        <div class="controls">
+          <button
+            class="line toggle"
+            role="switch"
+            data-act="monitor"
+            aria-label="定时监测"
+          >
+            <span data-icon="clock"></span>定时监测<small id="interval"></small
+            ><i></i>
+          </button>
+          <button
+            class="line toggle"
+            role="switch"
+            data-act="auto"
+            aria-label="自动切换"
+          >
+            <span data-icon="swap"></span>自动切换<small id="mode"></small
+            ><i></i>
+          </button>
+        </div>
+        <div class="tools">
+          <button data-act="log"><span data-icon="history"></span>历史</button
+          ><button data-act="settings">
+            <span data-icon="route"></span>策略</button
+          ><button data-act="prefs"><span data-icon="gear"></span>设置</button
+          ><button data-act="updates"><span data-icon="down"></span>更新</button
+          ><button data-act="quit"><span data-icon="power"></span>退出</button>
+        </div>
+      </div>
+    </main>
+    <script src="devices.js"></script>
+    <script src="tray.js"></script>
+  </body>
+</html>

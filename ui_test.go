@@ -46,7 +46,12 @@ func TestMain(m *testing.M) {
 	e.sw.apply = func([]service, []service) error { panic("unexpected network mutation in UI test") }
 	ok := make(chan bool, 1)
 	mygo.App.SetName("LinkWatch Test")
+	flyouts := make(chan *mygo.Window, 2)
 	mygo.App.OnWindowCreated(func(w *mygo.Window) {
+		if w.IsFlyout() {
+			flyouts <- w
+			return
+		}
 		go func() {
 			defer mygo.App.Quit()
 			eval := func(js string) string {
@@ -103,6 +108,20 @@ func TestMain(m *testing.M) {
 					os.WriteFile(path, b, 0600)
 				}
 			}
+			eval(`window.mygo.call('Panel.Toggle');true`)
+			select {
+			case popup := <-flyouts:
+				if !testMenu(popup) {
+					return
+				}
+			case <-time.After(6 * time.Second):
+				fmt.Println("menu did not open")
+				return
+			}
+			if !wait(`!$('prefs').hidden && $('currentVersion').textContent === $('version').textContent && !!$('updateMessage').textContent`) {
+				return
+			}
+			fmt.Println("menu opened software updates")
 			eval(`document.querySelector('nav [data-tab=log]').click();document.querySelector('.entry').open=true`)
 			if !wait(`!document.getElementById('log').hidden && document.querySelector('.entry[open] .detail').innerText.length>0`) {
 				return
@@ -265,6 +284,12 @@ func TestMain(m *testing.M) {
 			if !wait(`!state.Net.USB.Name || (document.querySelector('[data-node=usb] .title').innerText==='换到 F50pro' && document.querySelector('[data-node=verify] .title').innerText==='F50pro 能用吗？')`) {
 				fmt.Println(eval(`all('.node .title').map(x=>x.innerText).join(' | ')`))
 				return
+			}
+			// WebKit pauses rate polling when another window covers the test window.
+			w.Show()
+			w.Focus()
+			if eval(`document.hidden`) == "true" {
+				eval(`Object.defineProperty(document,'hidden',{configurable:true,value:false});true`)
 			}
 			// 3D nodes, dots on the lit path, live rate from interface counters.
 			if !wait(`all('.node svg.dev use').length===8 && document.querySelectorAll('#packets circle').length>=2 && !$('liveRate').hidden && $('liveRate').innerText.includes('Mbps')`) {

@@ -2,15 +2,23 @@
 
 ## 校验下载文件
 
-从[同一个 Release](https://github.com/kolapapa/LinkWatch/releases/latest) 下载 `.sha256` 和需要的 `.dmg` 或 `.zip`，放在同一目录。以下以 v0.6.3 为例，请按下载文件名调整版本号。
+从[同一个 Release](https://github.com/kolapapa/LinkWatch/releases/latest) 下载 `.sha256` 和需要的 `.dmg` 或 `.zip`，放在同一目录。以下以 v0.7.0 为例，请按下载文件名调整版本号。
 
 ```sh
 cd ~/Downloads
-base=LinkWatch-0.6.3-macos-arm64
+base=LinkWatch-0.7.0-macos-arm64
 grep -F "  $base.dmg" "$base.sha256" | shasum -a 256 -c -
 ```
 
-下载 ZIP 时将 `.dmg` 换成 `.zip`。两份都下载了可以直接运行 `shasum -a 256 -c "$base.sha256"`。预期每个文件都显示 `OK`。校验值用来确认文件完整性，临时签名无法证明开发者身份。
+下载 ZIP 时将 `.dmg` 换成 `.zip`。若同时下载了 DMG、ZIP 和自动更新用的 `.tar.gz`，可以直接运行 `shasum -a 256 -c "$base.sha256"`。预期每个文件都显示 `OK`。校验值用来确认文件完整性，临时签名无法证明开发者身份。
+
+## 自动更新签名
+
+正式应用通过 MyGo 读取最新稳定版的 `update-darwin-arm64.json`，并验证配套 `.tar.gz`。应用包的临时签名和更新签名各自独立。构建时 `build.sh` 将 `assets/update.pub` 编入应用。`tools/sign` 按 MyGo 的 `signature2` 格式签署归档，并核对公私钥是否匹配。缺失密钥或签名失败会阻止发版。
+
+维护者应离线备份私钥，只将它以 `MYGO_UPDATER_PRIVATE_KEY` 存入 GitHub Actions Secrets。只有推送版本标签时的签名步骤读取该值，普通构建和 PR 不需要密钥。保护仓库写权限与发布标签，审核工作流变更。不要直接覆盖已发布应用信任的公钥，否则旧版将无法验证后续更新。
+
+独立发行的 fork 请先用 `mygo keygen` 创建自己的密钥，替换公钥、更新源、应用标识以及 `tools/sign` 中对应的发布地址和标识。
 
 ## 发布前检查
 
@@ -42,7 +50,7 @@ git tag -a "$tag" -m "LinkWatch $tag"
 git push origin "refs/tags/$tag"
 ```
 
-GitHub Actions 会在 Apple Silicon 托管运行器上执行测试和打包。普通构建只读仓库，产物保留 7 天。只有标签推送才会启动独立的发布任务，使用 GitHub 自动提供的 `GITHUB_TOKEN`，无需个人令牌。发布前再次校验文件摘要、标签和提交，发布后在 [Releases](https://github.com/kolapapa/LinkWatch/releases) 可下载 DMG、ZIP 和 SHA-256 清单。
+GitHub Actions 会在 Apple Silicon 托管运行器上执行测试和打包。普通构建只读仓库，产物保留 7 天。只有标签推送才会启动独立的发布任务，使用 GitHub 自动提供的 `GITHUB_TOKEN`，无需个人令牌。发布前再次校验文件摘要、标签和提交，发布后在 [Releases](https://github.com/kolapapa/LinkWatch/releases) 可下载 DMG、ZIP、SHA-256 清单、更新归档和签名清单。
 
 - 标签与版本不符时会阻止发布。修复版本后使用新的正确标签。
 - 工作流不运行依赖本机双网环境的 `LINKWATCH_LIVE` 或 `LINKWATCH_UI_TEST`。本地可选测试见[使用指南](guide.md#开发验证)。

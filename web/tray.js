@@ -1,0 +1,303 @@
+const paths = {
+  pulse: "M2 13h5l3-8 4 15 3-9h5",
+  down: "M12 3v17m-7-7 7 7 7-7",
+  up: "M12 21V4m-7 7 7-7 7 7",
+  next: "M9.5 5l7 7-7 7",
+  home: "M3 4h18v16H3zM3 9h18M9 9v11",
+  clock: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l3 2",
+  swap: "M3 7h17l-4-4M21 17H4l4 4",
+  history: "M3 11a9 9 0 1 1 2.5 7.5M3 5v6h6M12 7v5l3 2",
+  route:
+    "M6 8v8m0-8a2.7 2.7 0 1 1 0-5.4A2.7 2.7 0 1 1 6 8Zm0 8a2.7 2.7 0 1 0 0 5.4A2.7 2.7 0 1 0 6 16ZM6 12h7q5 0 5-4m0 0a2.7 2.7 0 1 1 0-5.4A2.7 2.7 0 1 1 18 8Z",
+  gear: "M9.5 3 10 1.8h4L14.5 4l2 1.2 2.2-.5 2 3.4-1.6 1.7V13l1.6 1.9-2 3.5-2.3-.5-1.9 1.3L14 22h-4l-.5-2.8-2-1.3-2.2.5-2-3.5L5 13V10L3.3 8.1l2-3.4 2.3.5L9.5 4Z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0",
+  power: "M12 2v10M6 5a9 9 0 1 0 12 0",
+};
+const $ = (id) => document.getElementById(id);
+const action = (key) => document.querySelector(`[data-act="${key}"]`);
+const call = (method, ...args) => window.mygo.call(method, ...args);
+const labels = {
+  ok: "正常",
+  partial: "部分可达",
+  down: "异常",
+  unknown: "待确认",
+  absent: "未连接",
+};
+let state,
+  active = "",
+  revision = 0,
+  pending = "",
+  detail = "",
+  liveRates = null;
+IsoDevices.install();
+for (const el of document.querySelectorAll("[data-icon]"))
+  el.innerHTML = `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[el.dataset.icon]}"/></svg>`;
+
+function node(id, kind, w, h, name, role = "") {
+  const el = $(id);
+  if (el.dataset.kind !== kind) {
+    el.innerHTML = `<svg class="art" width="${w}" height="${h}" aria-hidden="true"><use width="100%" height="100%"/></svg><span></span>`;
+    el.querySelector("use").setAttribute("href", "#dev-" + kind);
+    el.dataset.kind = kind;
+  }
+  el.title = name;
+  el.lastElementChild.textContent = name;
+  el.className = role;
+}
+function latency(check) {
+  const results = (check?.Results || []).filter((r) => !r.Problem && !r.Aux);
+  return results.length
+    ? Math.round(results.reduce((n, r) => n + r.MS, 0) / results.length)
+    : null;
+}
+function lineSummary(key) {
+  const net = state.Net,
+    check = state[key],
+    link = net[key];
+  const label = key === "WiFi" ? "Wi-Fi" : net.Label || link.Name || "备用线路";
+  if (!link.IP) return `${label} 未连接`;
+  const value = latency(check);
+  return [
+    label,
+    link.Device,
+    labels[check.State] || "尚未探测",
+    value == null ? "" : value + " ms",
+    check.At
+      ? new Date(check.At * 1000).toLocaleTimeString("zh-CN", { hour12: false })
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+function notice(message) {
+  $("notice").hidden = !message;
+  $("notice").textContent = message;
+}
+function render(s) {
+  const n = s.Net,
+    c = s.Config;
+  const usb = n.Label || n.USB.Name || "备用线路";
+  active =
+    ["WiFi", "USB"].find((k) => n.Default && n.Default === n[k].Device) || "";
+  const vpn =
+    /^(utun|ppp)/.test(n.Default) ||
+    n.Guard.includes("公网路由与默认出口不一致");
+  const route = vpn ? "" : active;
+  const name = route === "USB" ? usb : route === "WiFi" ? "Wi-Fi" : s.Route;
+  const current = s[route];
+  const stale =
+    !current?.At ||
+    Date.now() / 1000 - current.At > (s.Last.Delay || c.Interval) + 65;
+  const bad = ["absent", "down"].includes(current?.State);
+  const status = !c.Monitor
+    ? "监测已暂停"
+    : vpn
+      ? "VPN 保护"
+      : !route
+        ? name || "读取中"
+        : stale
+          ? `${name} 待确认`
+          : s.Owned && route === "USB" && current.State === "ok"
+            ? `${name} 接管中`
+            : `${name} ${labels[current.State] || "待确认"}`;
+  $("version").textContent = s.Version;
+  $("status").textContent = status;
+  action("home").title = status;
+  document
+    .querySelector(".hero")
+    .style.setProperty(
+      "--route",
+      !c.Monitor
+        ? "#c5cee1"
+        : vpn
+          ? "#cdbaff"
+          : bad
+            ? "#ffabaa"
+            : stale
+              ? "#c5cee1"
+              : route === "USB" || current?.State !== "ok"
+                ? "#ffc07a"
+                : "#67efd2",
+    );
+  const role = (k) =>
+    !n[k].IP || s[k].State === "down"
+      ? "lost"
+      : k === route
+        ? "live"
+        : "standby";
+  node("mac", s.Mac || "mini", 63, 63, "我的 Mac");
+  node("wifi", "router", 56, 52, "Wi-Fi", role("WiFi"));
+  node("usb", n.Kind || "dongle", 60, 46, usb, role("USB"));
+  node(
+    "globe",
+    "globe",
+    59,
+    63,
+    vpn ? "VPN" : !n.Default ? "无出口" : "互联网",
+  );
+  const wire = vpn
+    ? "otherWire"
+    : route === "WiFi"
+      ? "wifiWire"
+      : route === "USB"
+        ? "usbWire"
+        : "";
+  for (const id of ["wifiWire", "usbWire", "otherWire"]) {
+    const selected =
+      id === wire &&
+      c.Monitor &&
+      (vpn || (!bad && !stale && current.State === "ok"));
+    $(id).setAttribute(
+      "class",
+      "wire " +
+        (selected
+          ? "on"
+          : id === "otherWire"
+            ? ""
+            : role(id === "wifiWire" ? "WiFi" : "USB")),
+    );
+    $(id).style.display = id === "otherWire" && !vpn ? "none" : "";
+  }
+  $("flow").setAttribute(
+    "d",
+    wire && $(wire).classList.contains("on") ? $(wire).getAttribute("d") : "",
+  );
+  if (vpn) active = "";
+  $("latency").textContent =
+    c.Monitor && !stale ? (latency(current) ?? "—") : "—";
+  paintRates();
+  $("interval").textContent = c.Monitor
+    ? `每 ${s.Last.Delay || c.Interval} 秒`
+    : "已暂停";
+  $("mode").textContent = s.Owned
+    ? "等待 Wi-Fi 恢复"
+    : !c.Auto
+      ? "仅观察"
+      : n.Guard
+        ? "保护中"
+        : "Wi-Fi 优先";
+  action("monitor").setAttribute("aria-checked", String(c.Monitor));
+  action("auto").setAttribute("aria-checked", String(s.Owned || c.Auto));
+  action("check").disabled = pending === "check" || s.Manual;
+  $("check").textContent = action("check").disabled ? "诊断中…" : "立即诊断";
+  for (const key of ["monitor", "auto"]) action(key).disabled = !!pending;
+  notice(s.Warning || detail || (c.Monitor && n.Guard) || "");
+}
+function trend(rows, key, begin) {
+  const samples = rows.filter(
+    (r) =>
+      r.Kind === "巡检" &&
+      r.At >= begin &&
+      r[key].State &&
+      r[key].State !== "unknown",
+  );
+  const good = samples.filter((r) => r[key].State === "ok").length;
+  const percent = samples.length
+    ? +((good * 100) / samples.length).toFixed(1)
+    : null;
+  $("percent").textContent = percent == null ? "—" : `${percent}%`;
+  $("percent").style.color =
+    percent === null
+      ? "var(--muted)"
+      : percent < 95
+        ? "var(--amber)"
+        : "var(--green)";
+  $("quality").textContent = key === "USB" ? "备用线路质量" : "Wi-Fi 质量";
+  document.querySelector(".quality").title =
+    `主检测延迟 · ${good} / ${samples.length} 次巡检正常 · 点击查看历史`;
+  const max = Math.max(1, ...samples.map((r) => latency(r[key]) || 0));
+  let previous = null,
+    svg = "";
+  for (const r of samples) {
+    const ms = latency(r[key]),
+      x = 2 + ((r.At - begin) * 140) / 3600,
+      y = ms == null ? 3 : 28 - (ms / max) * 24;
+    if (ms != null && previous && r.At - previous.at <= (r.Interval || 60) + 20)
+      svg += `<path d="M${previous.x} ${previous.y}L${x} ${y}" stroke="currentColor" stroke-width="1.7"/>`;
+    svg += `<circle cx="${x}" cy="${y}" r="${ms == null ? 2 : 1.1}" fill="${ms == null ? "var(--red)" : "currentColor"}"/>`;
+    previous = ms == null ? null : { x, y, at: r.At };
+  }
+  $("spark").innerHTML = svg;
+}
+function paintRates() {
+  const speed = liveRates?.OK && active ? liveRates[active] : null;
+  for (const k of ["Down", "Up"])
+    $(k.toLowerCase()).textContent = speed
+      ? speed[k].toFixed(speed[k] >= 100 ? 0 : 1)
+      : "—";
+}
+async function sample() {
+  try {
+    liveRates = await call("Panel.Rates");
+    paintRates();
+  } catch {
+    liveRates = null;
+    paintRates();
+  } finally {
+    setTimeout(sample, 1000);
+  }
+}
+async function refresh() {
+  const id = ++revision;
+  try {
+    const [s, u] = await Promise.all([
+      call("Desk.State"),
+      call("Updates.Status"),
+    ]);
+    if (id !== revision) return;
+    state = s;
+    render(s);
+    const updateButton = document.querySelector('.tools [data-act="updates"]');
+    updateButton.classList.toggle(
+      "ready",
+      ["ready", "available"].includes(u.Phase),
+    );
+    updateButton.title = u.Message;
+    const begin = Math.floor(Date.now() / 1000) - 3600;
+    const rows = await call("Desk.History", begin);
+    if (id === revision) trend(rows || [], active || "WiFi", begin);
+  } catch (err) {
+    notice(String(err));
+  }
+}
+document.addEventListener("click", async (e) => {
+  const button = e.target.closest("[data-act]");
+  if (!button || !state) return;
+  const key = button.dataset.act;
+  if (pending && ["check", "monitor", "auto"].includes(key)) return;
+  detail = "";
+  try {
+    if (key === "wifi" || key === "usb") {
+      detail = lineSummary(key === "wifi" ? "WiFi" : "USB");
+      notice(detail);
+      return;
+    }
+    if (key === "quit") {
+      await call("Panel.Quit");
+      return;
+    }
+    if (key === "check") {
+      pending = key;
+      render(state);
+      await call("Desk.Check");
+      state = await call("Desk.State");
+      detail = lineSummary("WiFi") + "\n" + lineSummary("USB");
+    } else if (key === "monitor" || key === "auto") {
+      pending = key;
+      render(state);
+      await call(
+        "Desk.Change",
+        key,
+        button.getAttribute("aria-checked") === "true" ? 0 : 1,
+      );
+    } else await call("Panel.Open", key);
+  } catch (err) {
+    detail = String(err);
+  } finally {
+    if (key === "monitor" || key === "auto" || key === "check") pending = "";
+    if (key === "monitor" || key === "auto" || key === "check" || detail)
+      refresh();
+  }
+});
+window.mygo.on("changed", refresh);
+refresh();
+sample();

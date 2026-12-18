@@ -334,6 +334,29 @@
             ></button>
           </div>
         </article>
+        <article id="updates">
+          <h2>软件更新</h2>
+          <div class="row">
+            <div>
+              自动更新<small
+                >Wi-Fi 正常时每 12 小时检查 GitHub
+                稳定版，下载并验证后在退出时安装。关闭此项不撤销已就绪的更新。</small
+              >
+            </div>
+            <button
+              role="switch"
+              data-setting="autoUpdate"
+              aria-label="自动更新"
+            ></button>
+          </div>
+          <div class="row">
+            <div>
+              LinkWatch <span id="currentVersion"></span
+              ><small id="updateMessage" role="status"></small>
+            </div>
+            <button class="outline" id="updateAction" disabled>检查更新</button>
+          </div>
+        </article>
         <article>
           <h2>VPN 与代理</h2>
           <p id="environment"></p>

@@ -31,7 +31,11 @@ codesign --verify --deep --strict "$stage/verify/LinkWatch.app"
 ln -s /Applications "$stage/verify/Applications"
 hdiutil create -quiet -volname LinkWatch -srcfolder "$stage/verify" -format UDZO -fs HFS+ "$stage/$base.dmg"
 hdiutil verify -quiet "$stage/$base.dmg"
-mv "$stage/$archive" "$stage/$base.dmg" dist/
+COPYFILE_DISABLE=1 tar -czf "$stage/$base.tar.gz" -C "$stage/verify" LinkWatch.app
+mkdir "$stage/update"
+tar -xzf "$stage/$base.tar.gz" -C "$stage/update"
+codesign --verify --deep --strict "$stage/update/LinkWatch.app"
+mv "$stage/$archive" "$stage/$base.dmg" "$stage/$base.tar.gz" dist/
 cd dist
-shasum -a 256 "$base.dmg" "$archive" > "$base.sha256"
+shasum -a 256 "$base.dmg" "$archive" "$base.tar.gz" > "$base.sha256"
 shasum -a 256 -c "$base.sha256"

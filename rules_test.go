@@ -102,7 +102,7 @@ func TestLegacySettingsAndSafeSave(t *testing.T) {
 		t.Fatal(err, e.state())
 	}
 	restarted, err := newEngine(dir)
-	if err != nil || !reflect.DeepEqual(restarted.cfg, settings{Standby: true, AllowLocalProxy: true, Rules: next}) {
+	if err != nil || !reflect.DeepEqual(restarted.cfg, settings{Standby: true, AutoUpdate: true, AllowLocalProxy: true, Rules: next}) {
 		t.Fatal(err, restarted.cfg)
 	}
 }

@@ -315,6 +315,7 @@ function render() {
   const s = state,
     c = s.Config;
   $("version").textContent = s.Version;
+  $("currentVersion").textContent = s.Version;
   $("mode").textContent = !c.Monitor
     ? "已暂停"
     : s.Owned
@@ -371,6 +372,7 @@ async function refresh() {
     if (id !== update) return;
     state = s;
     render();
+    updateStatus();
     if (!s.Busy) {
       const since = s.Count >= rows.length ? rows[0]?.At || 0 : 0;
       const data = await call("History", since);
@@ -510,8 +512,40 @@ $("check").onclick = () => run("Check");
 $("export").onclick = () => run("Export");
 $("clear").onclick = () => run("Clear");
 
-window.mygo.on("changed", () => {
-  if (!document.hidden) refresh();
+async function updateStatus() {
+  const button = $("updateAction");
+  try {
+    const u = await window.mygo.call("Updates.Status");
+    $("updateMessage").textContent = u.Message;
+    button.textContent =
+      { ready: "重启并安装", available: "下载更新", busy: "更新中…" }[
+        u.Phase
+      ] || "检查更新";
+    button.disabled = ["disabled", "busy"].includes(u.Phase) || state?.Owned;
+    document.querySelector('[data-setting="autoUpdate"]').disabled =
+      u.Phase === "disabled";
+  } catch (err) {
+    toast(String(err));
+  }
+}
+$("updateAction").onclick = async () => {
+  $("updateAction").disabled = true;
+  try {
+    await window.mygo.call("Updates.Action");
+  } catch (err) {
+    toast(String(err));
+  } finally {
+    updateStatus();
+  }
+};
+window.mygo.on("navigate", (page) => {
+  const tab = page === "updates" ? "prefs" : page;
+  document.querySelector(`nav [data-tab="${tab}"]`)?.click();
+  if (page === "updates") $("updates").scrollIntoView({ block: "center" });
+  refresh();
+});
+window.mygo.on("changed", (reason) => {
+  if (!document.hidden) reason === "update" ? updateStatus() : refresh();
 });
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) refresh();
