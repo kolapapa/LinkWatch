@@ -1,0 +1,267 @@
+.weekView {
+  display: grid;
+  gap: 13px;
+}
+.weekView article {
+  padding: 16px 19px;
+  margin: 0;
+}
+.weekView h2 {
+  margin: 0;
+  font-size: 15px;
+}
+.weekView small,
+#roundBoard small {
+  font-size: 12px;
+  line-height: 1.5;
+}
+.weekStats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  background: linear-gradient(115deg, var(--sub), var(--card) 65%);
+}
+.weekStats > div + div {
+  border-left: 1px solid var(--line);
+  padding-left: 18px;
+}
+.weekStats strong {
+  display: block;
+  font-size: 24px;
+  font-weight: 570;
+  margin: 5px 0;
+  font-variant-numeric: tabular-nums;
+}
+.weekStats > div:first-child strong {
+  color: var(--accent);
+}
+.weekBars {
+  display: grid;
+  grid-template-columns: repeat(24, 1fr);
+  gap: 4px;
+  margin: 14px 0 8px;
+}
+.weekBars button {
+  display: block;
+  padding: 0;
+  font-size: 11px;
+  color: var(--muted);
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.weekBars span {
+  height: 68px;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  background: var(--sub);
+  border-radius: 5px;
+  margin-bottom: 6px;
+}
+.weekBars i {
+  background: var(--green);
+  width: 100%;
+  border-radius: 3px;
+}
+.weekBars .problem i {
+  background: var(--gold);
+}
+.weekBars .missing span {
+  background: var(--line);
+  opacity: 0.5;
+}
+.weekBars button:is(:hover, :focus) span {
+  outline: 1px solid var(--accent);
+}
+.weekPair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 13px;
+}
+.pairScore {
+  display: grid;
+  grid-template-columns: 44px 1fr 55px;
+  align-items: center;
+  font-size: 13px;
+  gap: 10px;
+  margin: 14px 0;
+}
+.pairScore div {
+  height: 7px;
+  border-radius: 5px;
+  background: var(--line);
+}
+.pairScore i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.pairScore + .pairScore i {
+  background: var(--violet);
+}
+.pairScore b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#roundBoard {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--bg);
+  margin-bottom: 18px;
+}
+#roundBoard .heading {
+  gap: 6px;
+}
+.roundMap {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 152px;
+  margin: 6px 0;
+}
+.roundMap > svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--muted);
+  stroke-opacity: 0.36;
+  stroke-width: 2;
+  stroke-dasharray: 5 6;
+}
+.roundMap path.active {
+  stroke: var(--accent);
+  stroke-opacity: 1;
+  stroke-width: 3;
+  stroke-dasharray: 10 5;
+}
+.playing .roundMap path.active {
+  animation: routeFlow 1s linear infinite;
+}
+@keyframes routeFlow {
+  to {
+    stroke-dashoffset: -30;
+  }
+}
+.roundEnd,
+.roundNode {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  background: var(--bg);
+}
+.roundEnd {
+  flex-direction: column;
+  width: 21%;
+  gap: 3px;
+}
+.roundIcon {
+  width: 55px;
+  height: 48px;
+}
+.roundNode {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 36%;
+  justify-content: center;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 4px;
+  background: var(--card);
+  transition:
+    background 0.3s,
+    border-color 0.3s;
+}
+.roundNode.active {
+  border-color: var(--accent);
+  background: var(--sub);
+}
+.roundNode small {
+  display: block;
+  color: var(--muted);
+}
+.roundNode[data-status="down"] small {
+  color: var(--red);
+}
+.roundNode[data-status="ok"] small {
+  color: var(--green);
+}
+#roundWiFi {
+  top: 21%;
+}
+#roundUSB {
+  top: 79%;
+}
+.roundTools {
+  margin: 8px 0;
+}
+.roundTools input {
+  min-width: 0;
+  width: 100px;
+  flex: 1;
+  accent-color: var(--accent);
+}
+.roundTools button {
+  padding: 6px 10px;
+}
+.roundTools .primary {
+  min-width: 56px;
+}
+#roundBoard #roundText {
+  font-size: 12px;
+  line-height: 1.45;
+  min-height: 18px;
+  margin: 3px 0;
+}
+.eventGrid .healthMetrics {
+  margin: 10px 0;
+  padding: 8px 12px;
+}
+@media (max-width: 990px) {
+  .healthNav .segment button {
+    padding-inline: 7px;
+  }
+  .healthNav {
+    gap: 4px;
+  }
+  .healthNav .outline {
+    padding-inline: 8px;
+  }
+  .weekStats strong {
+    font-size: 19px;
+  }
+  .weekStats > div + div {
+    padding-left: 9px;
+  }
+  .weekView article {
+    padding: 14px;
+  }
+  .weekBars {
+    gap: 2px;
+  }
+  .roundIcon {
+    width: 38px;
+    height: 38px;
+  }
+  .roundNode {
+    width: 42%;
+  }
+  #roundBoard {
+    padding: 10px;
+  }
+  .weekPair .heading {
+    flex-wrap: wrap;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .playing .roundMap path.active {
+    animation: none;
+  }
+  .roundNode {
+    transition: none;
+  }
+}

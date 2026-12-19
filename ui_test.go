@@ -208,7 +208,31 @@ func TestMain(m *testing.M) {
 					return
 				}
 				eval(`document.querySelector('[data-health=events]').click()`)
-				if !wait(`all('.timeline li').length>=4 && $('healthContent').innerText.includes('已恢复')`) || !screenshot(w, themes[id]+"-events") {
+				if !wait(`all('.timeline li').length>=4 && $('healthContent').innerText.includes('已恢复') && !!$('roundSlider')`) {
+					return
+				}
+				eval(`$('playRound').click()`)
+				if !wait(`$('roundSlider').value==='1' && $('playRound').innerText==='暂停'`) {
+					return
+				}
+				eval(`$('playRound').click();$('roundNext').click()`)
+				if !wait(`$('roundUSB').classList.contains('active') && $('roundAction').innerText.includes('切至')`) || !screenshot(w, themes[id]+"-events") {
+					return
+				}
+				eval(`$('roundSlider').value=4;$('roundSlider').dispatchEvent(new Event('input'))`)
+				if !wait(`$('roundWiFi').classList.contains('active') && $('playRound').innerText==='重播'`) {
+					return
+				}
+				eval(`$('playRound').click();document.querySelector('[data-health=week]').click()`)
+				if !wait(`all('.weekBars button').length===24 && all('.weekBars span').every(s=>s.offsetWidth>5) && document.querySelector('[data-hour="17"] i').offsetHeight>10 && all('.pairScore').length===2 && $('hourReadout').innerText.includes('17:00') && !$('roundBoard')`) || !screenshot(w, themes[id]+"-week") {
+					return
+				}
+				eval(`document.querySelector('[data-hour="17"]').click()`)
+				if !wait(`$('hourReadout').innerText.includes('轮异常')`) {
+					return
+				}
+				eval(`document.querySelector('[data-jump=events]').click()`)
+				if !wait(`$('roundSlider').value==='0' && $('playRound').innerText==='播放'`) {
 					return
 				}
 				eval(`document.querySelector('[data-health=usage]').click()`)
@@ -260,7 +284,7 @@ func TestMain(m *testing.M) {
 					return
 				}
 				eval(`document.querySelector('nav [data-tab=health]').click()`)
-				for _, tab := range []string{"usage", "events", "exam"} {
+				for _, tab := range []string{"usage", "events", "week", "exam"} {
 					eval(fmt.Sprintf(`document.querySelector('[data-health="%s"]').click()`, tab))
 					if !wait(`$('health').scrollWidth<=$('health').clientWidth+1`) {
 						return

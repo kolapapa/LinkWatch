@@ -94,6 +94,7 @@ const healthCenter = (() => {
     ${pages > 1 ? `<div class="heading"><button class="text" data-skip="-1" ${eventPage ? "" : "disabled"}>上一页</button><small>${eventPage + 1}/${pages}</small><button class="text" data-skip="1" ${eventPage + 1 < pages ? "" : "disabled"}>下一页</button></div>` : ""}</article>
     <article><div class="heading"><h2>${esc(event.Title)}</h2><div class="space"></div><strong>${event.Status}</strong></div>
     <div class="healthMetrics">${metric("采样跨度", span)}${metric("巡检轮数", event.Rounds)}${metric("成功接管", event.Takes + " 次")}</div>
+    ${insights.mount(event, samples)}
     <ol class="timeline">${samples
       .slice(0, limit)
       .map((r) => step(r, selected))
@@ -159,13 +160,22 @@ const healthCenter = (() => {
     const usage = page === "usage";
     $("usage").hidden = $("budgetEdit").hidden = !usage;
     $("healthContent").hidden = usage;
-    $("exportHealth").hidden = usage || page === "calendar";
-    if (usage) return usageView.refresh();
+    $("exportHealth").hidden = usage || page === "calendar" || page === "week";
+    if (usage) {
+      insights.pause();
+      return usageView.refresh();
+    }
     if (!report) return;
     const open = new Set(
       all("#health details[open]").map((d) => d.dataset.proof),
     );
-    $("healthContent").innerHTML = { exam, events, calendar }[page]();
+    $("healthContent").innerHTML = {
+      exam,
+      events,
+      calendar,
+      week: () => insights.week(report),
+    }[page]();
+    insights.bind();
     for (const d of all("#health details")) d.open = open.has(d.dataset.proof);
     $("exportHealth").disabled =
       page === "exam" ? !report.Exam : !report.Events?.length;
@@ -196,7 +206,7 @@ const healthCenter = (() => {
       const b = e.target.closest("button");
       if (!b) return;
       const d = b.dataset;
-      if (d.health) show(d.health);
+      if (d.health || d.jump) show(d.health || d.jump);
       if (d.examine !== undefined) $("check").click();
       if (d.day) {
         selectedDay = d.day;

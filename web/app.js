@@ -405,6 +405,7 @@ all("[data-tab]").forEach(
   (b) =>
     (b.onclick = () => {
       const t = b.dataset.tab;
+      if(t !== "health") insights.pause();
       all("main section").forEach((s) => (s.hidden = s.id !== t));
       all("nav button").forEach((s) =>
         s.classList.toggle("selected", s.dataset.tab === t),

@@ -54,7 +54,7 @@ func seedHealthHistory(e *engine) {
 	e.op.Lock()
 	defer e.op.Unlock()
 	now := time.Now()
-	records := exampleRounds(now.Unix())
+	records := append(weeklySamples(now), exampleRounds(now.Unix())...)
 	a := &e.history
 	a.rows = append(records, a.rows...)
 	for _, r := range records {

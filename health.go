@@ -114,6 +114,7 @@ type incident struct {
 	Rounds, Takes        int
 }
 type healthReport struct {
+	Week   weeklyReport
 	Exam   *exam
 	Events []incident
 	Days   calendar
@@ -189,7 +190,9 @@ func (d *Desk) Health() healthReport {
 	e.op.Lock()
 	defer e.op.Unlock()
 	now := time.Now()
-	report := analyze(e.history.since(now.Add(-week).Unix()), now.Unix())
+	rows := e.history.since(now.Add(-week).Unix())
+	report := analyze(rows, now.Unix())
+	report.Week = summarizeWeek(rows, report.Events, e.usage.Sessions, now)
 	report.Days = maps.Clone(e.history.days)
 	return report
 }
