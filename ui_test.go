@@ -271,9 +271,31 @@ func TestMain(m *testing.M) {
 				if !wait(`document.querySelector('[data-day]').getAttribute('aria-pressed')==='true'`) {
 					return
 				}
-				eval(`all('[data-day]').at(-1).click()`)
+				eval(`all('[data-day]').at(-1).click();document.querySelector('nav [data-tab=settings]').click()`)
+				if !wait(`!$('settings').inert && all('[data-node]').length>0`) {
+					return
+				}
+				if id == 0 && !screenshot(w, "strategy") {
+					return
+				}
+				eval(`$('historyMode').click()`)
+				if !wait(`all('[data-policy-preset]').length===3 && !$('backtest').hidden && $('simulator').hidden`) || !screenshot(w, themes[id]+"-backtest") {
+					return
+				}
+				eval(`document.querySelector('[data-policy-preset="4"]').click()`)
+				if !wait(`!$('saveRules').disabled && $('actualMode').disabled && $('comparison').innerText.includes('3 · 2 · 3') && state.Config.Failures===2`) {
+					return
+				}
+				eval(`$('discardRules').click()`)
+				if !wait(`$('saveRules').disabled && all('[data-policy-preset]').length===3`) {
+					return
+				}
 				initialWidth := eval(`window.innerWidth`)
 				w.SetSize(830, 610)
+				if !wait(`innerWidth<=830 && $('comparison').scrollWidth<=$('comparison').clientWidth+1 && document.querySelector('.ruleHeading').scrollWidth<=document.querySelector('.ruleHeading').clientWidth+1`) {
+					return
+				}
+				eval(`$('previewMode').click();document.querySelector('nav [data-tab=health]').click()`)
 				if !wait(`innerWidth<=830 && $('health').scrollWidth<=$('health').clientWidth+1 && document.body.scrollWidth<=innerWidth+1 && document.querySelector('main').scrollWidth<=document.querySelector('main').clientWidth+1`) {
 					fmt.Println("theme overflow", themes[id])
 					return

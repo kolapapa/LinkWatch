@@ -1,0 +1,107 @@
+#settings.historical :is(.editor, #decision) {
+  display: none;
+}
+#backtest {
+  padding: 18px 22px;
+}
+#backtest h2 {
+  margin: 0;
+}
+#comparison {
+  margin: 14px 0;
+}
+.btIntro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--sub);
+  color: var(--accent);
+  border-radius: 11px;
+  padding: 12px 14px;
+  margin-bottom: 8px;
+  font-weight: 560;
+}
+.btRow {
+  display: grid;
+  grid-template-columns: 1.35fr 1.2fr 1.1fr 0.8fr 0.7fr 0.7fr 1fr;
+  column-gap: 7px;
+  align-items: center;
+  padding: 10px 7px;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.btRow > :first-child {
+  text-align: left;
+}
+.btRow small {
+  display: block;
+  font-size: 12px;
+}
+.btRow button {
+  padding: 6px 4px;
+  font-size: 12px;
+}
+.btRow:nth-child(4) {
+  background: color-mix(in srgb, var(--sub) 65%, transparent);
+  border-radius: 8px;
+}
+.btRow:nth-child(4) b {
+  color: var(--accent);
+}
+.btLabels {
+  color: var(--muted);
+  font-size: 12px;
+}
+.btTake {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+  color: var(--accent);
+  font-weight: 620;
+  padding-inline: 12%;
+}
+.btTake em {
+  height: 4px;
+  background: currentColor;
+  border-radius: 3px;
+}
+#comparison > small {
+  display: block;
+  margin-top: 12px;
+  line-height: 1.6;
+}
+#backtest p,
+#backtest details {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+  margin: 6px 0;
+}
+#backtest summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+@media (max-width: 960px) {
+  .ruleHeading {
+    padding: 8px;
+    gap: 5px;
+  }
+  .ruleHeading .segment button,
+  .ruleHeading button.outline {
+    padding-inline: 7px;
+    font-size: 12px;
+  }
+  #backtest {
+    padding: 12px;
+  }
+  .btRow {
+    font-size: 12px;
+    column-gap: 4px;
+    padding-inline: 2px;
+  }
+  .btRow small {
+    font-size: 11px;
+  }
+}

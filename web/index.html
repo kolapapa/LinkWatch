@@ -16,6 +16,7 @@
     <link rel="stylesheet" href="dashboard.css" />
     <link rel="stylesheet" href="health.css" />
     <link rel="stylesheet" href="usage.css" />
+    <link rel="stylesheet" href="backtest.css" />
     <link rel="stylesheet" href="insights.css" />
     <link rel="stylesheet" href="services.css" />
   </head>
@@ -267,11 +268,18 @@
           <div class="heading ruleHeading">
             <div class="segment">
               <button id="previewMode" class="selected">模拟推演</button
-              ><button id="actualMode">最近巡检</button>
+              ><button id="actualMode">最近巡检</button
+              ><button id="historyMode">历史回测</button>
             </div>
             <div class="space"></div>
             <button class="outline" id="editTargets">检测目标与协议</button
             ><button class="outline" id="editRounds">轮次规则</button>
+          </div>
+          <div id="backtest" hidden>
+            <div class="heading"><h2>过去 7 天 · 策略对比</h2><div class="space"></div><button id="recalculate" class="text">重新回测</button></div>
+            <div id="comparison" aria-live="polite"></div>
+            <p>按原采样时间假设已开启自动切换。未补测新目标，也不模拟间隔、超时、系统写入和切换后的网络变化。样本不足时，次数偏少。</p>
+            <details><summary>哪些轮次无法回测？</summary><p>未连接以外的未知结果、主检测目标不匹配、缺少判断记录或实际操作失败会跳过。需要验证备用但缺少完整证据时单独计入缺测。采样中断、设置或系统事件会重新开始计算。历史保护条件仍然有效。</p></details>
           </div>
           <div class="editor">
             <div id="flow" role="group" aria-label="切换逻辑图"></div>

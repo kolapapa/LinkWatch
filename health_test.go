@@ -55,6 +55,24 @@ func seedHealthHistory(e *engine) {
 	defer e.op.Unlock()
 	now := time.Now()
 	records := append(weeklySamples(now), exampleRounds(now.Unix())...)
+	for i := range records {
+		for _, c := range []*check{&records[i].WiFi, &records[i].USB} {
+			if !measured(*c) {
+				continue
+			}
+			c.Results = nil
+			for _, target := range e.cfg.Targets {
+				if target.Mode == "vote" {
+					v := result{Site: target.Address, Protocol: target.Protocol, MS: 34}
+					if c.State == down {
+						v.MS = 0
+						v.Problem = "超时"
+					}
+					c.Results = append(c.Results, v)
+				}
+			}
+		}
+	}
 	a := &e.history
 	a.rows = append(records, a.rows...)
 	for _, r := range records {
