@@ -1,3 +1,10 @@
+function singleLine(s) {
+  return !s.Net.USB.Name && !s.Net.USB.IP && !s.Config.Backup && !s.Owned;
+}
+function showGuard(s) {
+  return !!s.Net.Guard && !(singleLine(s) && !s.Config.Auto && s.Net.Guard === "未找到可用的备用线路");
+}
+
 function latency(check) {
   const results = (check?.Results || []).filter((r) => !r.Problem && !r.Aux);
   return results.length

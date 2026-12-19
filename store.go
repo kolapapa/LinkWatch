@@ -11,12 +11,22 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 )
 
 const week = 7 * 24 * time.Hour
 
+const (
+	themeAurora = iota
+	themeSea
+	themeApricot
+)
+
 type settings struct {
+	Watch                          servicePlan
+	Theme                          int
+	TrayMode                       int `json:",omitempty"`
 	Monitor, Auto, Notify, Standby bool
 	AutoUpdate                     bool
 	AllowSplitVPN, AllowLocalProxy bool
@@ -27,16 +37,73 @@ type settings struct {
 	Icons map[string]string `json:",omitempty"`
 	Rules
 }
+
+func (e *engine) loadSettings(pending bool) error {
+	path := e.configPath()
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		// Only fresh installs opt into split VPN by default.
+		e.cfg.AllowSplitVPN = true
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	cfg := e.cfg
+	// JSON decoding may overwrite slice entries before reporting a type error.
+	cfg.Targets = slices.Clone(cfg.Targets)
+	if json.Unmarshal(data, &cfg) != nil || strings.TrimSpace(string(data)) == "null" {
+		cfg = e.cfg
+		e.view.Warning = "设置文件损坏"
+	} else if err := cfg.Rules.validate(); err != nil {
+		cfg.Rules = defaults()
+		e.view.Warning = "策略无效：" + err.Error()
+	}
+	if e.view.Warning != "" {
+		backup, err := os.CreateTemp(e.history.dir, "settings-invalid-*.json")
+		if err != nil {
+			return err
+		}
+		_, err = backup.Write(data)
+		if err = errors.Join(err, backup.Close()); err != nil {
+			return err
+		}
+		cfg.Monitor = false
+		e.view.Warning += "。已暂停监测，原文件备份为 " + filepath.Base(backup.Name())
+	}
+	if err := cfg.Watch.validate(); err != nil {
+		cfg.Watch = servicePlan{}
+		e.view.Warning = strings.TrimSpace(e.view.Warning + " 服务监控配置无效，已关闭。")
+	}
+	if cfg.Theme < themeAurora || cfg.Theme > themeApricot {
+		cfg.Theme = themeAurora
+	}
+	if cfg.TrayMode < trayIcon || cfg.TrayMode > trayRoute {
+		cfg.TrayMode = trayIcon
+	}
+	if pending || !cfg.Monitor {
+		cfg.Auto = false
+	}
+	e.cfg = cfg
+	if pending || e.view.Warning != "" {
+		return saveJSON(path, cfg)
+	}
+	return nil
+}
+
 type record struct {
 	At                        int64
-	Interval                  int `json:",omitempty"`
+	Interval                  int         `json:",omitempty"`
+	Trace                     *roundTrace `json:",omitempty"`
 	Kind, Route, Action, Note string
 	WiFi, USB                 check
 }
 type archive struct {
-	dir  string
-	rows []record
-	day  string
+	dir             string
+	rows            []record
+	day             string
+	days            calendar
+	calendarWarning error
 }
 
 func (c settings) alias(name string) string {
@@ -70,6 +137,14 @@ func saveJSON(path string, v any) error {
 	}
 	return os.Rename(f.Name(), path)
 }
+func (a *archive) since(cut int64) []record {
+	i := len(a.rows)
+	for i > 0 && a.rows[i-1].At >= cut {
+		i--
+	}
+	return a.rows[i:]
+}
+
 func (a *archive) path(t time.Time) string {
 	return filepath.Join(a.dir, "log-"+t.UTC().Format("2006-01-02")+".jsonl")
 }
@@ -113,6 +188,7 @@ func (a *archive) load(now time.Time) error {
 			return e
 		}
 	}
+	a.calendarWarning = a.loadCalendar(now)
 	return nil
 }
 func (a *archive) append(row record) error {
@@ -151,6 +227,15 @@ func (a *archive) append(row record) error {
 		return e
 	}
 	a.rows = append(a.rows, row)
+	if a.days == nil {
+		a.days = calendar{}
+	}
+	if key := a.days.add(row); key != "" {
+		if err := a.pruneCalendar(now); err != nil {
+			return err
+		}
+		return saveJSON(a.dayPath(key), a.days[key])
+	}
 	return nil
 }
 func (a *archive) clear() error {
@@ -158,11 +243,17 @@ func (a *archive) clear() error {
 	if e != nil {
 		return e
 	}
-	for _, path := range files {
+	days, err := filepath.Glob(a.dayPath("????-??-??"))
+	if err != nil {
+		return err
+	}
+	for _, path := range append(files, days...) {
 		if e = os.Remove(path); e != nil {
 			return e
 		}
 	}
+	a.days = calendar{}
+	a.day = ""
 	a.rows = nil
 	return nil
 }

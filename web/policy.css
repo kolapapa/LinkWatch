@@ -1,17 +1,3 @@
-:root {
-  --blue: #2f6bff;
-  --amber: #e0950f;
-  --orange: #f27c12;
-  --gray: #8a96aa;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --blue: #83a7ff;
-    --amber: #f4bb5f;
-    --orange: #ffa75a;
-    --gray: #9aa6ba;
-  }
-}
 #ruleCard {
   padding: 0;
   overflow: hidden;

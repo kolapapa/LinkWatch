@@ -179,6 +179,33 @@ func (p Rules) decide(s streak, owned bool, w, u check, guard string, auto bool)
 	return d
 }
 
+// Only repeated takeovers delay the next promotion. Restoring the user's order is always allowed.
+type switchHistory struct {
+	takes []int64
+	until int64
+}
+
+func (h *switchHistory) track(now int64, move string) {
+	switch move {
+	case "take":
+		h.takes = append(h.takes, now)
+		if len(h.takes) > 3 {
+			h.takes = h.takes[1:]
+		}
+	case "restore":
+		if len(h.takes) == 3 && now-h.takes[0] < 30*60 {
+			h.until = now + 180
+		}
+	}
+}
+
+func (h switchHistory) guard(now int64, owned bool, guard string) string {
+	if !owned && guard == "" && now < h.until {
+		return fmt.Sprintf("频繁切换保护 · %d 秒后可重新接管", h.until-now)
+	}
+	return guard
+}
+
 type Trial struct {
 	WiFi, USB int
 	VPN       bool
@@ -210,6 +237,7 @@ func (*Desk) Simulate(p Rules, inputs []Trial) ([]frame, error) {
 		return nil, errors.New("推演支持 1–32 轮")
 	}
 	var s streak
+	var flaps switchHistory
 	var frames []frame
 	owned := false
 	elapsed := 0
@@ -230,7 +258,9 @@ func (*Desk) Simulate(p Rules, inputs []Trial) ([]frame, error) {
 		} else if t.USB == -2 {
 			guard = "备用线路未连接"
 		}
+		guard = flaps.guard(int64(elapsed), owned, guard)
 		d := p.decide(s, owned, p.mockCheck(t.WiFi), p.mockCheck(t.USB), guard, true)
+		flaps.track(int64(elapsed), d.Move)
 		if d.Move != "" {
 			owned = d.Move == "take"
 		}

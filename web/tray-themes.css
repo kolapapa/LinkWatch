@@ -1,0 +1,86 @@
+body {
+  --ink: var(--fg);
+  --glass: var(--card);
+  --soft: var(--bg);
+  --tint: var(--sub);
+}
+.hero {
+  background: var(--hero);
+  color: var(--fg);
+}
+.hero:before {
+  background: radial-gradient(
+      color-mix(in srgb, var(--fg) 10%, transparent) 0.8px,
+      transparent 1px
+    )
+    0 0/14px 14px;
+}
+.mark,
+.primary,
+.primary:hover {
+  background: var(--button);
+  color: var(--on-button);
+  box-shadow: none;
+}
+.brand small,
+.metrics small,
+.map .standby {
+  color: var(--muted);
+}
+.map button,
+.metrics[data-detail]::after {
+  color: var(--fg);
+}
+.map .live {
+  color: var(--route);
+}
+.map .lost {
+  color: var(--red);
+}
+.metrics {
+  border-color: color-mix(in srgb, var(--fg) 15%, transparent);
+}
+.metrics .rate:first-child .i {
+  color: var(--violet);
+}
+.metrics .rate:nth-child(2) .i {
+  color: var(--cyan);
+}
+.metrics .rate:last-child .i {
+  color: var(--accent);
+}
+.wire:not(.on, .flow, .lost) {
+  stroke: var(--muted);
+  opacity: 0.45;
+}
+.wire.lost {
+  stroke: var(--red);
+  opacity: 0.6;
+}
+.wire.flow {
+  stroke: var(--route);
+}
+.quality .plot {
+  color: var(--green);
+  --guide: var(--fg);
+}
+.plot.withBaseline:after {
+  filter: none;
+}
+:focus-visible {
+  outline-color: var(--accent);
+}
+[data-theme="aurora"] .controls .line[aria-checked="true"] i:before {
+  background: var(--bg);
+}
+[data-theme="aurora"] .plot .down,
+[data-theme="aurora"] .plot .absent {
+  color: var(--red);
+}
+[data-theme="apricot"] .primary,
+[data-theme="apricot"] .secondary {
+  border-radius: 20px;
+}
+[data-theme="apricot"] .hero:has(.map #usb.live) {
+  background: #bee8dd;
+}

@@ -71,7 +71,7 @@ func TestMain(m *testing.M) {
 				fmt.Println(eval(`JSON.stringify({title:document.title,bridge:typeof mygo,body:document.body.innerText.slice(-650)})`))
 				return false
 			}
-			if !wait(`document.querySelectorAll('.panel').length===2 && document.querySelectorAll('.entry').length>0 && !document.querySelector('#check').disabled`) {
+			if !wait(`document.querySelectorAll('.panel').length>=1 && document.querySelectorAll('.entry').length>0 && !document.querySelector('#check').disabled`) {
 				return
 			}
 			fmt.Println(eval(`JSON.stringify({mode:document.querySelector('#mode').innerText, entries:document.querySelectorAll('.entry').length, overflow:document.querySelector('main').scrollWidth>document.querySelector('main').clientWidth})`))
@@ -83,7 +83,47 @@ func TestMain(m *testing.M) {
 			if !wait(`$('installNotice').hidden === !state.NeedsInstall`) {
 				return
 			}
-			if !wait(`all('#links svg.dev use').length===2 && document.querySelector('#links [data-dev=router] use').getAttribute('href')==='#dev-router' && document.querySelector('#links [data-dev=backup] use').getAttribute('href')==='#dev-'+devKind('backup')`) {
+			if !wait(`all('#links svg.dev use').length===(singleLine(state)?1:2) && document.querySelector('#links [data-dev=router] use').getAttribute('href')==='#dev-router' && (singleLine(state) || document.querySelector('#links [data-dev=backup] use').getAttribute('href')==='#dev-'+devKind('backup'))`) {
+				return
+			}
+			homeWidth, homeHeight := w.Size()
+			w.SetSize(830, 610)
+			if !wait(`innerWidth<=830 && $('networkMap').offsetWidth>0`) {
+				return
+			}
+			if eval(`(()=>{
+				const live=state;
+				try {
+					state=structuredClone(live); state.Owned=false; state.Net.USB={}; state.Config.Backup=''; render();
+					if(!$('mapUSB').hidden || !$('topology').classList.contains('solo') || $('addBackup').hidden || all('#links .panel').length!==1 || $('mapMac').getBoundingClientRect().right >= $('mapWiFi').getBoundingClientRect().left) return false;
+					state.Net.Label='<test> '+ '备用线路'.repeat(6);
+					state.Net.USB={Name:'<test>',IP:'192.0.2.1',Device:'backup'}; state.Net.Default='backup';
+					state.BackupExpires=1; state.BackupStatus='已就绪'; render();
+					return !$('mapUSB').hidden && !$('mapUSB').querySelector('test') && $('backupPath').classList.contains('selected') && $('readyState').textContent.includes('待验证') && document.querySelector('main').scrollWidth<=document.querySelector('main').clientWidth;
+				} finally {state=live; render()}
+			})()`) != "true" {
+				fmt.Println("overview layout failed")
+				return
+			}
+			w.SetSize(homeWidth, homeHeight)
+			beforeDemo := e.state().Count
+			eval(`$('demoStart').click()`)
+			if !wait(`!$('mapDemo').hidden && !$('mapUSB').hidden && $('mapTitle').textContent==='模拟演示'`) {
+				return
+			}
+			eval(`$('demoPause').click()`)
+			if !wait(`$('demoPause').textContent==='继续'`) {
+				return
+			}
+			eval(`$('demoReplay').click()`)
+			if !wait(`$('backupPath').classList.contains('selected') && $('mapWiFi').classList.contains('down')`) {
+				return
+			}
+			if !wait(`$('demoTime').value===15 && $('wifiPath').classList.contains('selected') && $('demoPause').disabled`) {
+				return
+			}
+			eval(`$('demoExit').click()`)
+			if !wait(`$('mapDemo').hidden && !$('demoStart').hidden`) || e.state().Count != beforeDemo {
 				return
 			}
 			eval(`document.getElementById('check').click()`)
@@ -98,6 +138,119 @@ func TestMain(m *testing.M) {
 				eval(`refresh()`)
 				if !wait(`state.Net.Label && document.querySelector('#links .panel:last-child h2').textContent===state.Net.Label`) {
 					return
+				}
+			}
+			if !wait(`document.documentElement.dataset.theme==='aurora' && $('focus').offsetWidth>0`) {
+				return
+			}
+			screenshot := func(window *mygo.Window, name string) bool {
+				dir := os.Getenv("LINKWATCH_THEME_DIR")
+				if dir == "" {
+					return true
+				}
+				time.Sleep(300 * time.Millisecond)
+				data, err := window.CapturePage()
+				return err == nil && os.WriteFile(filepath.Join(dir, name+".png"), data, 0600) == nil
+			}
+			seedHealthHistory(e)
+			eval(`rows=[];refresh()`)
+			if !wait(`rows.some(r=>r.Action==='切至备用线路')`) {
+				return
+			}
+			eval(`document.querySelector('nav [data-tab=services]').click()`)
+			if !wait(`all('[data-host]').length===4 && !$('svcEditor').hidden`) {
+				return
+			}
+			eval(`for(let i=0;i<4;i++)all('[data-host]')[i].click();$('svcHost').value='https://invalid';$('svcSave').click()`)
+			if !wait(`$('svcError').textContent.length>0`) {
+				return
+			}
+			eval(`$('svcHost').value='';$('svcSave').click()`)
+			if !wait(`all('.svcCard').length===4 && !$('svcBoth').disabled`) {
+				return
+			}
+			seedServiceSamples(e)
+			themes := []string{"aurora", "sea", "apricot"}
+			for _, id := range []int{1, 2, 0} {
+				eval(`document.querySelector('nav [data-tab=prefs]').click()`)
+				eval(fmt.Sprintf(`document.querySelector('[data-choice="%d"]').click()`, id))
+				if !wait(fmt.Sprintf(`!busy && document.documentElement.dataset.theme==='%s' && document.querySelector('[data-choice="%d"]').getAttribute('aria-pressed')==='true'`, themes[id], id)) {
+					return
+				}
+				if id == 0 && !screenshot(w, "themes") {
+					return
+				}
+				eval(`document.querySelector('nav [data-tab=home]').click()`)
+				if !wait(`$('focus').offsetWidth>0 && $('topology').offsetWidth>0 && $('home').scrollWidth<=$('home').clientWidth+1`) {
+					return
+				}
+				if os.Getenv("LINKWATCH_THEME_DIR") != "" {
+					eval(`window.savedSamples=rows; rows=Array.from({length:60},(_,i)=>({At:Math.floor(Date.now()/1000)-i*60,Kind:'巡检',Interval:60,WiFi:{State:'ok',Results:[{MS:Math.round(21+5*Math.sin(i*7)+4*Math.cos(i*1.7)+(i===19?43:0)+(i===41?21:0))}]},USB:{}}));overview.render(singleLine(state));trend()`)
+					if !screenshot(w, themes[id]) {
+						return
+					}
+					eval(`rows=window.savedSamples;render()`)
+				}
+				eval(`document.querySelector('nav [data-tab=services]').click()`)
+				if !wait(`all('.svcBars i').length===96 && $('svcResults').innerText.includes('访问受限') && $('svcResults').innerText.includes('快')`) || !screenshot(w, themes[id]+"-services") {
+					return
+				}
+				if id == 0 {
+					eval(`$('svcEdit').click()`)
+					if !screenshot(w, "service-editor") {
+						return
+					}
+					eval(`$('svcCancel').click()`)
+				}
+				eval(`document.querySelector('nav [data-tab=health]').click();document.querySelector('[data-health=exam]').click()`)
+				if !wait(`all('.healthCard').length===2 && !$('exportHealth').disabled && $('check').innerText.includes('体检')`) || !screenshot(w, themes[id]+"-exam") {
+					return
+				}
+				eval(`document.querySelector('[data-health=events]').click()`)
+				if !wait(`all('.timeline li').length>=4 && $('healthContent').innerText.includes('已恢复')`) || !screenshot(w, themes[id]+"-events") {
+					return
+				}
+				eval(`document.querySelector('.timeline details').open=true;document.querySelector('[data-health=calendar]').click()`)
+				if !wait(`all('[data-day]').length===90 && all('.hours div').length===24 && $('exportHealth').hidden`) || !screenshot(w, themes[id]+"-calendar") {
+					return
+				}
+				eval(`document.querySelector('[data-day]').click()`)
+				if !wait(`document.querySelector('[data-day]').getAttribute('aria-pressed')==='true'`) {
+					return
+				}
+				eval(`all('[data-day]').at(-1).click()`)
+				initialWidth := eval(`window.innerWidth`)
+				w.SetSize(830, 610)
+				if !wait(`innerWidth<=830 && $('health').scrollWidth<=$('health').clientWidth+1 && document.body.scrollWidth<=innerWidth+1 && document.querySelector('main').scrollWidth<=document.querySelector('main').clientWidth+1`) {
+					fmt.Println("theme overflow", themes[id])
+					return
+				}
+				eval(`document.querySelector('nav [data-tab=services]').click()`)
+				if !wait(`$('services').scrollWidth<=$('services').clientWidth+1 && all('.svcCard').every(c=>c.scrollWidth<=c.clientWidth+1) && document.querySelector('aside').scrollWidth<=document.querySelector('aside').clientWidth+1`) {
+					fmt.Println("service overflow", themes[id])
+					return
+				}
+				eval(`document.querySelector('nav [data-tab=health]').click()`)
+				for _, tab := range []string{"events", "exam"} {
+					eval(fmt.Sprintf(`document.querySelector('[data-health="%s"]').click()`, tab))
+					if !wait(`$('health').scrollWidth<=$('health').clientWidth+1`) {
+						return
+					}
+				}
+				eval(`document.querySelector('nav [data-tab=home]').click()`)
+				if !wait(`$('home').scrollWidth<=$('home').clientWidth+1`) {
+					return
+				}
+				w.SetSize(homeWidth, homeHeight)
+				if !wait(`innerWidth===` + initialWidth) {
+					return
+				}
+				if id != themeSea {
+					eval(`$('mapToggle').click()`)
+					if !wait(`$('mapMac').offsetWidth>0 && $('mapToggle').getAttribute('aria-expanded')==='true'`) {
+						return
+					}
+					eval(`$('mapToggle').click()`)
 				}
 			}
 			if path := os.Getenv("LINKWATCH_SCREENSHOT"); path != "" && filepath.Ext(path) == ".png" {
@@ -116,6 +269,23 @@ func TestMain(m *testing.M) {
 					fmt.Println("menu failed or raised the hidden main window")
 					return
 				}
+				for _, id := range []int{1, 2, 0} {
+					if err := e.configure("theme", id); err != nil {
+						return
+					}
+					for range 40 {
+						value, _ := popup.Page().Eval(`document.documentElement.dataset.theme`)
+						if fmt.Sprint(value) == themes[id] {
+							break
+						}
+						time.Sleep(80 * time.Millisecond)
+					}
+					value, _ := popup.Page().Eval(`document.documentElement.dataset.theme`)
+					if fmt.Sprint(value) != themes[id] || !screenshot(popup, themes[id]+"-tray") {
+						fmt.Println("panel theme failed", value)
+						return
+					}
+				}
 				popup.Page().Eval(`action('updates').click();true`)
 			case <-time.After(6 * time.Second):
 				fmt.Println("menu did not open")
@@ -129,6 +299,12 @@ func TestMain(m *testing.M) {
 				return
 			}
 			fmt.Println("menu opened software updates")
+			for _, mode := range []int{trayLatency, trayPulse, trayBoth, traySpeed, trayRoute, trayIcon} {
+				eval(fmt.Sprintf(`$('trayMode').value='%d';$('trayMode').dispatchEvent(new Event('change'))`, mode))
+				if !wait(fmt.Sprintf(`!busy && (state.Config.TrayMode||0)===%d`, mode)) {
+					return
+				}
+			}
 			eval(`document.querySelector('nav [data-tab=log]').click();document.querySelector('.entry').open=true`)
 			if !wait(`!document.getElementById('log').hidden && document.querySelector('.entry[open] .detail').innerText.length>0`) {
 				return
@@ -279,11 +455,13 @@ func TestMain(m *testing.M) {
 				return
 			}
 			fmt.Println(eval(`[...$('backup').options].map(o=>o.text).join(' | ')`))
-			eval(`$('alias').value='F50pro';$('alias').dispatchEvent(new Event('change'))`)
-			if !wait(`state.Config.Aliases && $('alias').value==='F50pro' && (!state.Net.USB.Name || [...$('backup').options].some(o=>o.text.includes('F50pro')))`) {
-				return
+			if e.state().Net.USB.Name != "" {
+				eval(`$('alias').value='F50pro';$('alias').dispatchEvent(new Event('change'))`)
+				if !wait(`state.Config.Aliases && $('alias').value==='F50pro' && (!state.Net.USB.Name || [...$('backup').options].some(o=>o.text.includes('F50pro')))`) {
+					return
+				}
+				fmt.Println(eval(`[...$('backup').options].map(o=>o.text).join(' | ')`))
 			}
-			fmt.Println(eval(`[...$('backup').options].map(o=>o.text).join(' | ')`))
 			if !wait(`!state.Net.USB.Name || all('#iconChoice [data-icon-kind]').length===8`) {
 				return
 			}

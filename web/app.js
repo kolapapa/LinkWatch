@@ -20,6 +20,7 @@ const icons = {
   history: "M3 12a9 9 0 1 0 2-6L3 8M3 3v5h5 M12 7v5l4 2",
   settings:
     "M3 6h4m4 0h10M3 18h10m4 0h4M3 12h13m4 0h1 M7 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0 M16 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0 M13 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0",
+  globe: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 12h18M12 3q-8 9 0 18 8-9 0-18",
   pulse: "M2 12h5l3-8 4 16 3-8h5",
   wifi: "M2 8a16 16 0 0 1 20 0M5.5 12a10.5 10.5 0 0 1 13 0M9 16a5 5 0 0 1 6 0M12 20h.01",
   usb: "M5 20v-3m5 3v-7m5 7V9m5 11V4",
@@ -140,7 +141,7 @@ function panel(k, name) {
       Date.now() / 1000 - c.At > Math.max(120, state.Config.Interval + 30));
   return `<article class="panel ${active ? "active" : ""}"><div class="heading">${device(k === "WiFi" ? "router" : "backup")}<h2 title="${esc(name)}">${esc(name)}</h2><span class="dev" title="${esc(l.Name ? "macOS 服务：" + l.Name : "")}">${esc(l.Device)}</span><div class="space"></div><span class="badge">${active ? "默认出口" : k === "USB" ? "备用" : "首选"}</span></div>
 <div class="signal">${dot(c)}${stale ? "上次 · " : ""}${labels[c.State] || (l.IP ? "已连接" : "未连接")}<small>${lat ? lat + " ms · 主检测" : !c.State && l.IP ? "尚未探测" : ""}</small></div><small>${l.IP ? `网关 ${esc(l.Gateway || "—")} · DNS ${esc(l.DNS || "—")}` : k === "USB" ? (l.Name ? "等待该网络服务获得 IPv4 地址" : "未找到可用的备用线路，可在偏好设置中指定") : "等待 Wi-Fi 分配 IPv4 地址"}</small>
-${detail ? `<details id="d${k}" ${open ? "open" : ""}><summary>${when(c.At, true)} · 探测详情</summary>${detail}</details>` : `<p>${l.IP ? "点击「立即诊断」检测两条线路" : "未发送探测请求"}</p>`}</article>`;
+${detail ? `<details id="d${k}" ${open ? "open" : ""}><summary>${when(c.At, true)} · 探测详情</summary>${detail}</details>` : `<p>${l.IP ? "点击「立即诊断」检测网络" : "未发送探测请求"}</p>`}</article>`;
 }
 function trend() {
   const now = Math.floor(Date.now() / 1000),
@@ -286,6 +287,7 @@ function history() {
 }
 function tick() {
   if (!state) return;
+  overview.tick();
   const left = state.Next - Math.floor(Date.now() / 1000);
   $("countdown").textContent = state.Busy
     ? "正在检测…"
@@ -298,6 +300,11 @@ function tick() {
 function render() {
   const s = state,
     c = s.Config;
+  applyTheme(c.Theme);
+  for (const button of all("[data-choice]")) {
+    button.setAttribute("aria-pressed", Number(button.dataset.choice) === c.Theme);
+    button.disabled = !!busy;
+  }
   $("version").textContent = s.Version;
   $("currentVersion").textContent = s.Version;
   $("mode").textContent = !c.Monitor
@@ -310,18 +317,26 @@ function render() {
           : "自动切换"
         : "仅观察";
   tick();
-  $("updated").textContent =
-    s.Message + (s.Updated ? " · " + when(s.Updated, true) : "");
+  $("updated").textContent = $("services").hidden
+    ? s.Message + (s.Updated ? " · " + when(s.Updated, true) : "")
+    : "HTTPS 响应耗时 · 包含 DNS 解析与 TLS 握手";
   // Scheduled rounds run in the background; only a manual check owns the button.
   const diagnosing = busy === "Check" || (s.Busy && s.Manual);
   $("check").disabled = diagnosing;
-  $("check").lastElementChild.textContent = diagnosing ? "检测中…" : "立即诊断";
+  $("check").lastElementChild.textContent = diagnosing ? "检测中…" : $("health").hidden ? "立即诊断" : "一键体检";
   $("installNotice").hidden = !s.NeedsInstall;
   $("warning").hidden = !s.Warning;
   $("warning").textContent = s.Warning;
-  $("guard").hidden = !s.Net.Guard;
+  const single = singleLine(s);
+  $("guard").hidden = !showGuard(s);
   $("guard").textContent = "保护条件  ·  " + s.Net.Guard + "。不会主动接管。";
-  $("links").innerHTML = panel("WiFi", "Wi-Fi") + panel("USB", backupName());
+  $("links").classList.toggle("single", single);
+  $("links").innerHTML = panel("WiFi", "Wi-Fi") + (single ? "" : panel("USB", backupName()));
+  const usbTab = document.querySelector('[data-line="USB"]');
+  usbTab.parentElement.hidden = single;
+  if (single && line === "USB") document.querySelector('[data-line="WiFi"]').click();
+  $("trayMode").value = String(c.TrayMode || 0);
+  overview.render(single);
   all(".backupName").forEach((x) => (x.textContent = backupName()));
   if (!$("prefs").hidden) {
     backupChoices();
@@ -366,6 +381,8 @@ async function refresh() {
         .reverse()
         .concat(rows.filter((r) => r.At < since && r.At >= cutoff));
       render();
+      healthCenter.refresh();
+      serviceView.refresh();
     }
   } catch (err) {
     toast(String(err));
@@ -396,8 +413,10 @@ all("[data-tab]").forEach(
         document.querySelector("nav .selected").textContent;
       document.querySelector("main").scrollTop = 0;
       $("ruleTools").hidden = t !== "settings";
-      $("check").hidden = t === "settings";
+      $("check").hidden = t === "settings" || t === "services";
+      if (t === "services") serviceView.refresh();
       if (state) render();
+      if (t === "health") healthCenter.refresh();
     }),
 );
 let choicesAt = 0;
@@ -492,7 +511,14 @@ $("next").onclick = () => {
   page++;
   history();
 };
-$("check").onclick = () => run("Check");
+for (const button of all("[data-choice]")) {
+  button.onclick = () => run("Change", "theme", Number(button.dataset.choice));
+}
+$("trayMode").onchange = (e) => run("Change", "trayMode", Number(e.target.value));
+$("check").onclick = () => {
+  if (!$("health").hidden) healthCenter.show("exam");
+  run("Check");
+};
 $("export").onclick = () => run("Export");
 $("clear").onclick = () => run("Clear");
 

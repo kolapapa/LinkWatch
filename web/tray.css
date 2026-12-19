@@ -3,22 +3,10 @@
 }
 body {
   margin: 0;
-  --ink: #142035;
-  --muted: #5d6e85;
-  --soft: #edf2fa;
-  --glass: #f8fbffeb;
-  --switch: #337aff;
   width: 348px;
   padding: 8px;
   user-select: none;
   overflow-wrap: anywhere;
-  --line: #233e6720;
-  --blue: #245fe2;
-  --tint: #e5efff;
-  --accent: #2e67ed;
-  --green: #008364;
-  --amber: #a95610;
-  --red: #c04146;
   color: var(--ink);
   background: var(--glass);
   font:
@@ -28,22 +16,6 @@ body {
     sans-serif;
   -webkit-font-smoothing: antialiased;
   font-variant-numeric: tabular-nums;
-}
-@media (prefers-color-scheme: dark) {
-  body {
-    color-scheme: dark;
-    --ink: #f1f5ff;
-    --muted: #a9b9cf;
-    --soft: #ffffff0e;
-    --glass: #17223af5;
-    --line: #d1e3ff24;
-    --tint: #2b4470;
-    --accent: #3d79fb;
-    --blue: #91baff;
-    --green: #50d8b1;
-    --amber: #ffba79;
-    --red: #ff9198;
-  }
 }
 button {
   font: inherit;

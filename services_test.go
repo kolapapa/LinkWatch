@@ -1,0 +1,163 @@
+package main
+
+import (
+	"context"
+	"slices"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+func seedServiceSamples(e *engine) {
+	e.op.Lock()
+	defer e.op.Unlock()
+	m := &e.services
+	m.Compared = true
+	for i := range m.Rows {
+		r := &m.Rows[i]
+		for j := range 24 {
+			s := serviceSample{At: time.Now().Unix(), Status: "正常", MS: []int{83, 154, 246, 64}[i], Code: 200}
+			if i == 1 && j >= 21 {
+				s.Status = "访问受限"
+				s.Code = 403
+			}
+			if i == 2 && (j == 7 || j == 8) {
+				s.Status = "DNS 失败"
+			}
+			r.observe(s, true)
+		}
+		r.Backup = serviceSample{At: r.WiFi.At, Status: "正常", MS: []int{127, 113, 111, 97}[i], Code: 200}
+	}
+	e.publish(e.state())
+}
+func TestServicePlan(t *testing.T) {
+	_, sw := fixture(t)
+	e, err := openEngine(*sw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := Desk{app: e}
+	if d.Services().Enabled || len(d.Services().Rows) > 0 {
+		t.Fatal("opt in")
+	}
+	for _, hosts := range [][]string{{"localhost"}, {"name.local"}, {"https://example.org"}, {"example.com/path"}, {"10.0.0.2"}, {"A.com", "a.com"}, nil, make([]string, 9)} {
+		if d.SaveServices(servicePlan{hosts, true}) == nil {
+			t.Fatal(hosts)
+		}
+	}
+	if err := d.SaveServices(servicePlan{[]string{" Example.COM "}, true}); err != nil {
+		t.Fatal(err)
+	}
+	e, err = openEngine(*sw)
+	if err != nil || !e.cfg.Watch.Enabled || !slices.Equal(e.cfg.Watch.Hosts, []string{"example.com"}) {
+		t.Fatal(err)
+	}
+}
+func TestServiceRounds(t *testing.T) {
+	n, sw := fixture(t)
+	e, err := openEngine(*sw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := Desk{app: e}
+	if err := d.SaveServices(servicePlan{[]string{"example.com"}, true}); err != nil {
+		t.Fatal(err)
+	}
+	var calls atomic.Int32
+	e.services.probe = func(_ context.Context, l link, target Target) result {
+		calls.Add(1)
+		if target.Protocol != "HTTPS" || target.Mode != "diag" {
+			t.Error(target)
+		}
+		if l.Device == "u0" {
+			return result{Code: 403, MS: 43}
+		}
+		return result{Code: 200, MS: 32}
+	}
+	wait := func() serviceRow {
+		t.Helper()
+		for range 1000 {
+			r := d.Services()
+			if !r.Busy {
+				return r.Rows[0]
+			}
+			time.Sleep(time.Millisecond)
+		}
+		t.Fatal("timeout")
+		return serviceRow{}
+	}
+	e.op.Lock()
+	n.Guard = "VPN"
+	e.beginServices(*n, false, false)
+	n.Guard = ""
+	if e.services.Busy {
+		t.Fatal("protected round started")
+	}
+	e.cfg.Monitor = false
+	e.beginServices(*n, false, false)
+	if e.services.Busy {
+		t.Fatal("paused round started")
+	}
+	e.cfg.Monitor = true
+	e.beginServices(*n, false, false)
+	e.op.Unlock()
+	if r := wait(); calls.Load() != 1 || r.Backup.At != 0 || !r.WiFi.ok() {
+		t.Fatal(r)
+	}
+	e.op.Lock()
+	e.beginServices(*n, false, false)
+	e.op.Unlock()
+	if wait().WiFi.MS != 32 || calls.Load() != 1 {
+		t.Fatal("interval")
+	}
+	if err := d.CheckServices(true); err != nil {
+		t.Fatal(err)
+	}
+	if r := wait(); r.Backup.Status != "访问受限" || calls.Load() != 3 || len(e.history.rows) != 0 || e.sw.held != nil {
+		t.Fatal(r)
+	}
+	n.USB = link{}
+	if err := d.CheckServices(true); err != nil {
+		t.Fatal(err)
+	}
+	if r := wait(); r.Backup.Status != "未连接" || calls.Load() != 4 {
+		t.Fatal(r)
+	}
+	started := make(chan struct{})
+	done := make(chan struct{})
+	e.services.probe = func(ctx context.Context, _ link, _ Target) result {
+		close(started)
+		<-ctx.Done()
+		close(done)
+		return result{Code: 500}
+	}
+	if err := d.CheckServices(false); err != nil {
+		t.Fatal(err)
+	}
+	<-started
+	if err := d.SaveServices(servicePlan{[]string{"new.example.com"}, false}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("not canceled")
+	}
+	if r := wait(); r.WiFi.At != 0 || r.Host != "new.example.com" {
+		t.Fatal(r)
+	}
+}
+func TestServiceAlerts(t *testing.T) {
+	r := serviceRow{Host: "example.com"}
+	bad := serviceSample{Status: "DNS 失败"}
+	ok := serviceSample{Status: "正常"}
+	if r.observe(bad, false) != "" || r.observe(ok, true) != "" || r.observe(bad, false) == "" || r.observe(bad, false) != "" || r.observe(ok, false) == "" || r.observe(ok, false) != "" {
+		t.Fatal(r)
+	}
+	for range 30 {
+		r.observe(ok, true)
+	}
+	if len(r.Trend) != 24 {
+		t.Fatal(r)
+	}
+}

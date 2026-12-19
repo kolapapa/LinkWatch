@@ -49,7 +49,7 @@ func testMenu(popup *mygo.Window) bool {
 			fmt.Println(err)
 		}
 	}
-	ok, err = page.Eval(`document.body.scrollWidth<=innerWidth && document.body.scrollHeight<=innerHeight+1 && $('version').textContent===state.Version && $('percent').textContent!=='—' && $('check').textContent==='立即诊断' && getComputedStyle(action('monitor').querySelector('i')).backgroundColor==='rgb(51, 122, 255)' && $('down').textContent!=='—'`)
+	ok, err = page.Eval(`document.body.scrollWidth<=innerWidth && document.body.scrollHeight<=innerHeight+1 && $('version').textContent===state.Version && $('percent').textContent!=='—' && $('check').textContent==='立即诊断' && document.documentElement.dataset.theme==='aurora' && getComputedStyle(action('monitor').querySelector('i')).backgroundColor==='rgb(141, 187, 57)' && $('down').textContent!=='—'`)
 	if fmt.Sprint(ok) != "true" || err != nil {
 		fmt.Println("menu failed", ok, err)
 		return false

@@ -1,16 +1,4 @@
 :root {
-  color-scheme: light dark;
-  --bg: #f4f6f9;
-  --card: #fff;
-  --fg: #18233b;
-  --muted: #66758d;
-  --line: #e4e8ef;
-  --accent: #315ee7;
-  --sub: #e8efff;
-  --green: #008768;
-  --red: #c7494e;
-  --gold: #a96a16;
-  --rail: #edf1f6;
   --shadow: 0 2px 4px rgba(28, 45, 76, 0.025);
   font:
     14px -apple-system,
@@ -18,22 +6,6 @@
     "PingFang SC",
     sans-serif;
   font-variant-numeric: tabular-nums;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #15181f;
-    --card: #20242d;
-    --fg: #edf1fc;
-    --muted: #a0adc4;
-    --line: #343945;
-    --accent: #83a7ff;
-    --sub: #24385c;
-    --green: #4dd7ad;
-    --red: #ff9391;
-    --gold: #fbc071;
-    --rail: #1b1f27;
-    --shadow: none;
-  }
 }
 * {
   box-sizing: border-box;
@@ -192,7 +164,7 @@ button[role="switch"]:after {
   transition: transform 0.16s;
 }
 button[aria-checked="true"] {
-  background: #3864ee;
+  background: var(--switch);
 }
 button[aria-checked="true"]:after {
   transform: translateX(13px);
@@ -258,8 +230,8 @@ select {
   box-shadow: var(--shadow);
 }
 .primary {
-  background: #315ee7;
-  color: #fff;
+  background: var(--button);
+  color: var(--on-button);
 }
 .outline,
 select {

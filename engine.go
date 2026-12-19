@@ -16,17 +16,20 @@ import (
 )
 
 type snapshot struct {
-	Config                  settings
-	Last                    verdict
-	LastAt                  int64
-	Net                     network
-	WiFi, USB               check
-	Owned, Busy, Manual     bool
-	Next, Updated           int64
-	Route, Message, Warning string
-	Count                   int
-	Login, NeedsInstall     bool
-	Mac, Version            string
+	Pulse                        [2][16]int
+	BackupStatus, BackupReason   string
+	BackupExpires, CooldownUntil int64
+	Config                       settings
+	Last                         verdict
+	LastAt                       int64
+	Net                          network
+	WiFi, USB                    check
+	Owned, Busy, Manual          bool
+	Next, Updated                int64
+	Route, Message, Warning      string
+	Count                        int
+	Login, NeedsInstall          bool
+	Mac, Version                 string
 }
 type engine struct {
 	op                sync.Mutex
@@ -34,8 +37,10 @@ type engine struct {
 	pausing           atomic.Int32
 	mu                sync.RWMutex
 	view              snapshot
+	services          serviceMonitor
 	history           archive
 	sw                switcher
+	flaps             switchHistory
 	streak            streak
 	cfg               settings
 	rotation          int
@@ -48,35 +53,51 @@ type engine struct {
 }
 
 func newEngine(dir string) (*engine, error) {
+	return openEngine(switcher{dir: dir, apply: reorder})
+}
+
+func openEngine(sw switcher) (*engine, error) {
+	dir := sw.dir
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return nil, err
 	}
 	e := &engine{
 		cfg:     settings{Monitor: true, AutoUpdate: true, AllowLocalProxy: true, Rules: defaults()},
-		history: archive{dir: dir}, sw: switcher{dir: dir, apply: reorder},
+		history: archive{dir: dir}, sw: sw,
 		measure: probe, refresh: make(chan struct{}, 1),
 	}
-	e.sw.current = func() network { return inspect(e.cfg).protected(e.cfg) }
-	// Keep the stricter VPN policy for existing installations until the user opts in.
-	if err := readJSON(e.configPath(), &e.cfg); errors.Is(err, os.ErrNotExist) {
-		e.cfg.AllowSplitVPN = true
-	} else if err != nil {
-		return nil, err
+	if e.sw.current == nil {
+		e.sw.current = func() network { return inspect(e.cfg).protected(e.cfg) }
 	}
-	if err := e.cfg.Rules.validate(); err != nil {
-		e.cfg.Rules = defaults()
-		e.cfg.Monitor = false
-		e.view.Warning = "策略无效，已暂停监测并载入默认值，请核对：" + err.Error()
+	// A damaged preference or log must never prevent recovery of the Mac's service order.
+	_, statErr := os.Stat(e.sw.path())
+	pending := !os.IsNotExist(statErr)
+	var recovery error
+	if pending {
+		recovery = e.sw.recover()
 	}
-	if !e.cfg.Monitor {
-		e.cfg.Auto = false
+	if err := e.loadSettings(pending); err != nil {
+		return nil, errors.Join(recovery, err)
 	}
 	if err := e.history.load(time.Now()); err != nil {
-		return nil, err
+		return nil, errors.Join(recovery, err)
 	}
+	if err := e.history.calendarWarning; err != nil {
+		e.view.Warning = strings.TrimSpace(e.view.Warning + " 健康日历加载不完整：" + err.Error())
+	}
+	e.view.Message = "正在读取网络状态"
+	if pending {
+		e.view.Message = "启动时已核对并恢复上次网络顺序"
+		if recovery != nil {
+			e.view.Warning = strings.TrimSpace(e.view.Warning + " " + recovery.Error())
+			e.view.Message = "异常退出后需要检查网络顺序"
+		}
+		e.record(&e.view, record{At: time.Now().Unix(), Kind: "系统", Action: e.view.Message, Note: e.view.Warning})
+	}
+	e.view.Owned = e.sw.held != nil
+	e.resetServices()
 	e.view.Config = e.cfg
 	e.view.Count = len(e.history.rows)
-	e.view.Message = "正在读取网络状态"
 	return e, nil
 }
 func (e *engine) configPath() string { return filepath.Join(e.history.dir, "settings.json") }
@@ -84,6 +105,7 @@ func (e *engine) state() snapshot    { e.mu.RLock(); defer e.mu.RUnlock(); retur
 func (e *engine) publish(s snapshot) {
 	s.Config = e.cfg
 	s.Owned = e.sw.held != nil
+	s.BackupStatus, s.BackupReason, s.BackupExpires = s.readiness()
 	s.Count = len(e.history.rows)
 	e.mu.Lock()
 	e.view = s
@@ -108,17 +130,6 @@ func (e *engine) start() {
 		return
 	}
 	v := e.state()
-	if _, err := os.Stat(e.sw.path()); !os.IsNotExist(err) {
-		err = e.sw.recover()
-		e.cfg.Auto = false
-		err = errors.Join(err, saveJSON(e.configPath(), e.cfg))
-		v.Message = "启动时已核对并恢复上次网络顺序"
-		if err != nil {
-			v.Warning = err.Error()
-			v.Message = "异常退出后需要检查网络顺序"
-		}
-		e.record(&v, record{At: time.Now().Unix(), Kind: "系统", Action: v.Message, Note: v.Warning})
-	}
 	v.Net = e.sw.current()
 	v.Route = routeName(v.Net)
 	if !e.cfg.Monitor {
@@ -166,6 +177,9 @@ func (e *engine) wake(sleep bool) {
 		return
 	}
 	e.suspended = sleep
+	if sleep {
+		e.stopServices()
+	}
 	e.streak = streak{}
 	e.schedule(5 * time.Second)
 	v := e.state()
@@ -205,14 +219,22 @@ func (e *engine) cycle(manual bool) {
 	if !old.sameEnvironment(n) || v.LastAt > 0 && time.Now().Unix()-v.LastAt > int64(v.Last.Delay+65) {
 		e.streak = streak{}
 	}
-	if old.USB != n.USB {
+	if !old.sameEnvironment(n) {
+		if old.WiFi.Device != n.WiFi.Device {
+			v.Pulse[0] = [16]int{}
+		}
+		if old.USB.Device != n.USB.Device || old.USB.Name != n.USB.Name {
+			v.Pulse[1] = [16]int{}
+		}
 		v.USB = check{}
 	}
 	owned := e.sw.held != nil
 	w := e.measure(n.WiFi, e.rotation, manual || owned || e.streak.Failed > 0, manual, e.cfg.Rules)
 	e.rotation++
 	v.WiFi = w
-	verify := !manual && e.streak.needBackup(e.cfg.Rules, owned, w)
+	now := time.Now().Unix()
+	guard := e.flaps.guard(now, owned, n.Guard)
+	verify := !manual && now >= e.flaps.until && e.streak.needBackup(e.cfg.Rules, owned, w)
 	u := check{}
 	if n.USB.IP == "" {
 		u = check{At: time.Now().Unix(), State: absent}
@@ -222,10 +244,10 @@ func (e *engine) cycle(manual bool) {
 	if u.State != "" {
 		v.USB = u
 	}
+	trace := &roundTrace{Before: lineRole(n), Auto: e.cfg.Auto, VPN: n.VPN != "", Proxy: n.LocalProxy, Guard: n.Guard, Voters: e.cfg.voters()}
 	msg := "手动诊断 · 不计入自动切换"
 	action := ""
 	if !manual {
-		guard := n.Guard
 		if owned && (!slices.Equal(n.Order, e.sw.held.After) || n.Default != n.USB.Device) {
 			guard = "出口或服务顺序改变"
 		}
@@ -236,6 +258,7 @@ func (e *engine) cycle(manual bool) {
 			guard = "正在停用，跳过切换"
 		}
 		d := e.cfg.decide(e.streak, owned, w, u, guard, e.cfg.Auto)
+		trace.Guard, trace.Path, trace.Move = guard, d.Path, d.Move
 		e.streak = d.Counts
 		v.Last = d
 		msg = d.Reason
@@ -248,7 +271,12 @@ func (e *engine) cycle(manual bool) {
 			err = e.sw.take(n)
 			action = "切至备用线路"
 		}
+		if err == nil {
+			e.flaps.track(time.Now().Unix(), d.Move)
+			v.CooldownUntil = e.flaps.until
+		}
 		if err != nil {
+			trace.Failed = true
 			action = "切换保护"
 			v.Warning = err.Error()
 			msg = "自动切换已暂停 · " + err.Error()
@@ -283,11 +311,23 @@ func (e *engine) cycle(manual bool) {
 	v.Message = msg
 	if !manual {
 		v.LastAt = v.Updated
+		for i, c := range []check{w, u} {
+			p := &v.Pulse[i]
+			copy(p[:], p[1:])
+			p[len(p)-1] = c.latency()
+			if c.State == down || c.State == absent {
+				p[len(p)-1] = -1
+			}
+		}
 		v.Next = v.LastAt + int64(v.Last.Delay)
 		e.schedule(time.Duration(v.Last.Delay) * time.Second)
 	}
-	e.record(&v, record{At: v.Updated, Interval: v.Last.Delay, Kind: kind, Route: v.Route, Action: action, WiFi: w, USB: u, Note: msg})
+	trace.After, trace.Owned = lineRole(v.Net), e.sw.held != nil
+	e.record(&v, record{Trace: trace, At: v.Updated, Interval: v.Last.Delay, Kind: kind, Route: v.Route, Action: action, WiFi: w, USB: u, Note: msg})
 	e.publish(v)
+	if !manual {
+		e.beginServices(v.Net, false, false)
+	}
 }
 func (e *engine) configure(key string, val int) error {
 	if (key == "monitor" || key == "auto") && val == 0 {
@@ -303,12 +343,34 @@ func (e *engine) configure(key string, val int) error {
 	on := val == 1
 	v := e.state()
 	switch key {
-	case "autoUpdate":
-		cfg.AutoUpdate = on
+	case "autoUpdate", "notify", "trayMode", "theme":
+		switch key {
+		case "theme":
+			if val < themeAurora || val > themeApricot {
+				return errors.New("未知界面主题")
+			}
+			cfg.Theme = val
+		case "autoUpdate":
+			cfg.AutoUpdate = on
+		case "notify":
+			cfg.Notify = on
+		case "trayMode":
+			if val < 0 || val > trayRoute {
+				return errors.New("未知菜单栏样式")
+			}
+			cfg.TrayMode = val
+		}
 		if err := saveJSON(e.configPath(), cfg); err != nil {
 			return err
 		}
 		e.cfg = cfg
+		if key == "notify" {
+			note := "系统通知已关闭"
+			if on {
+				note = "系统通知已开启"
+			}
+			e.record(&v, record{At: time.Now().Unix(), Kind: "设置", Route: v.Route, Action: "更改设置", Note: note})
+		}
 		e.publish(v)
 		return nil
 	case "monitor":
@@ -330,8 +392,6 @@ func (e *engine) configure(key string, val int) error {
 		} else {
 			cfg.AllowLocalProxy = on
 		}
-	case "notify":
-		cfg.Notify = on
 	case "standby":
 		cfg.Standby = on
 	default:
@@ -346,6 +406,9 @@ func (e *engine) configure(key string, val int) error {
 		return err
 	}
 	e.cfg = cfg
+	if !cfg.Monitor {
+		e.stopServices()
+	}
 	e.streak = streak{}
 	var err error
 	v.Warning = ""
@@ -370,7 +433,7 @@ func (e *engine) configure(key string, val int) error {
 		v.Message = "设置已更新"
 	}
 	e.schedule(time.Second)
-	note := map[string]string{"monitor": "定时监测", "auto": "自动切换", "standby": "备用巡检", "notify": "系统通知", "allowSplitVPN": "允许分流 VPN 下切换", "allowLocalProxy": "允许本机代理下切换"}[key] + map[bool]string{true: "已开启", false: "已关闭"}[on]
+	note := map[string]string{"monitor": "定时监测", "auto": "自动切换", "standby": "备用巡检", "allowSplitVPN": "允许分流 VPN 下切换", "allowLocalProxy": "允许本机代理下切换"}[key] + map[bool]string{true: "已开启", false: "已关闭"}[on]
 
 	e.record(&v, record{At: time.Now().Unix(), Kind: "设置", Route: v.Route, Action: "更改设置", Note: note})
 	e.publish(v)
@@ -407,6 +470,7 @@ func (e *engine) setBackup(name string) error {
 	v.Net = e.sw.current()
 	v.Route = routeName(v.Net)
 	v.USB = check{}
+	v.Pulse[1] = [16]int{}
 	v.Last, v.LastAt = verdict{}, 0
 	note := "自动识别"
 	if name != "" {
@@ -552,6 +616,7 @@ func (e *engine) saveRules(p, expected Rules, confirmedAuto bool) error {
 	if !reflect.DeepEqual(p.Targets, expected.Targets) || p.MaxPass != expected.MaxPass {
 		v.WiFi = check{}
 		v.USB = check{}
+		v.Pulse = [2][16]int{}
 		e.rotation = 0
 	}
 	if e.cfg.Monitor && !e.suspended {
@@ -568,6 +633,7 @@ func (e *engine) shutdown() error {
 	e.op.Lock()
 	defer e.op.Unlock()
 	e.closed = true
+	e.stopServices()
 	e.schedule(0)
 	return e.sw.restore()
 }

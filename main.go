@@ -51,12 +51,7 @@ func (d *Desk) History(since int64) []record {
 	e := d.app
 	e.op.Lock()
 	defer e.op.Unlock()
-	cut := max(since, time.Now().Add(-week).Unix())
-	i := len(e.history.rows)
-	for i > 0 && e.history.rows[i-1].At >= cut {
-		i--
-	}
-	return slices.Clone(e.history.rows[i:])
+	return slices.Clone(e.history.since(max(since, time.Now().Add(-week).Unix())))
 }
 func (d *Desk) Check() error { return d.app.manual() }
 func confirm(title, desc, button string) bool {
@@ -100,7 +95,7 @@ func (d *Desk) Change(key string, value int) error {
 	return d.app.configure(key, value)
 }
 func (d *Desk) Clear() error {
-	if !confirm("清空本地历史？", "所有探测和切换记录将永久删除，不会改变设置或恢复快照。", "清空") {
+	if !confirm("清空本地历史？", "所有探测、故障事件、切换记录和 90 天健康日历将永久删除，不会改变设置或恢复快照。", "清空") {
 		return nil
 	}
 	e := d.app
@@ -109,6 +104,7 @@ func (d *Desk) Clear() error {
 	if err := e.history.clear(); err != nil {
 		return err
 	}
+	e.resetServices()
 	e.publish(e.state())
 	return nil
 }
@@ -184,7 +180,7 @@ func runUI(e *engine) {
 				show()
 			}
 		})
-		tray, err := mygo.NewTray(mygo.TrayOptions{ID: "linkwatch", Icon: icon, IconIsTemplate: true, ToolTip: "LinkWatch"})
+		tray, err := mygo.NewTray(mygo.TrayOptions{ID: "linkwatch", Icon: icon, IconIsTemplate: true, MonospacedTitle: true, ToolTip: "LinkWatch"})
 		if err != nil {
 			mygo.Dialog.Error("菜单栏初始化失败", err.Error())
 			mygo.App.Quit()
@@ -198,14 +194,7 @@ func runUI(e *engine) {
 		if updates.Status().Phase != "disabled" {
 			go updates.schedule(ctx)
 		}
-		go func() {
-			for range e.refresh {
-				s := e.state()
-				updates.networkChanged(s)
-				tray.SetToolTip("LinkWatch " + versionLabel() + " · " + s.Route + " · " + s.Message)
-				changed.Broadcast("state")
-			}
-		}()
+		go e.watchTray(ctx, tray, updates)
 		mygo.Power.OnSuspend(func() { go e.wake(true) })
 		mygo.Power.OnResume(func() { go e.wake(false) })
 		go e.start()

@@ -1,0 +1,288 @@
+.healthNav {
+  margin: 0 0 16px;
+  min-height: 38px;
+}
+.healthNav .segment button {
+  padding: 8px 16px;
+}
+#health p,
+.healthStamp,
+.healthBlank {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+#health p {
+  margin: 7px 0;
+}
+.healthStamp {
+  margin: 0 0 13px;
+}
+.healthBlank,
+.healthIntro {
+  padding: 46px 24px;
+  text-align: center;
+  border: 1px dashed var(--line);
+  border-radius: 16px;
+}
+#health .healthIntro {
+  background: linear-gradient(125deg, var(--sub), var(--card));
+}
+#health .healthIntro h2 {
+  font-size: 23px;
+  margin: 10px 0;
+}
+#health .healthIntro button {
+  margin-top: 16px;
+}
+.examGrid,
+.eventGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
+}
+#health article {
+  min-width: 0;
+}
+.healthFinding {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  margin: 20px 0;
+  min-height: 106px;
+}
+.healthFinding h3 {
+  font-size: 17px;
+  margin: 0;
+}
+.healthRatio,
+.healthRatio > div {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  border-radius: 50%;
+}
+.healthRatio {
+  width: 96px;
+  height: 96px;
+  flex: none;
+  background: conic-gradient(var(--tone) var(--pass), var(--line) 0);
+}
+.healthRatio > div {
+  width: 83px;
+  height: 83px;
+  background: var(--card);
+}
+.healthRatio b {
+  font-size: 25px;
+  font-weight: 580;
+}
+.healthFact {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.healthFact span {
+  color: var(--muted);
+}
+#health details {
+  margin-top: 10px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+#health summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+#health details[open] {
+  padding-bottom: 4px;
+}
+#health details p {
+  font-size: 12px;
+}
+.healthMetrics {
+  display: flex;
+  gap: 12px;
+  margin: 18px 0;
+  padding: 14px 16px;
+  background: var(--bg);
+  border-radius: 12px;
+}
+.healthMetrics > div {
+  flex: 1;
+}
+.healthMetrics strong {
+  display: block;
+  font-size: 17px;
+  font-weight: 560;
+  margin-top: 2px;
+}
+.eventGrid {
+  grid-template-columns: minmax(210px, 29%) minmax(0, 1fr);
+  align-items: start;
+}
+#health .eventList {
+  padding: 8px;
+}
+.eventList button[data-event] {
+  display: grid;
+  justify-content: stretch;
+  text-align: left;
+  width: 100%;
+  padding: 11px 13px;
+  border-radius: 11px;
+  gap: 3px;
+}
+.eventList [aria-pressed="true"] {
+  background: var(--sub);
+  color: var(--accent);
+}
+.eventList .heading {
+  padding: 9px;
+  justify-content: space-between;
+}
+.timeline {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 0 4px;
+}
+.timeline li {
+  padding: 0 0 20px 18px;
+  border-left: 1px solid var(--line);
+}
+.timeline li:last-child {
+  border: 0;
+  padding-bottom: 0;
+}
+.timeline .dot {
+  margin-left: -22px;
+  box-shadow: 0 0 0 4px var(--card);
+}
+.timeline li.prior {
+  color: var(--muted);
+}
+.calendarGrid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: 36px repeat(var(--weeks), minmax(0, 1fr));
+  grid-template-rows: repeat(7, 24px);
+  gap: 5px;
+  margin: 12px 0;
+  align-items: center;
+}
+#health [data-level="fine"] {
+  --tone: var(--green);
+}
+#health [data-level="warn"] {
+  --tone: var(--gold);
+}
+#health [data-level="error"] {
+  --tone: var(--red);
+}
+#health [data-level="uncertain"] {
+  --tone: var(--violet);
+}
+#health [data-level="none"] {
+  --tone: var(--muted);
+}
+.calendarGrid button,
+.hours div,
+.healthLegend span:before {
+  background: color-mix(in srgb, var(--tone) 23%, var(--card));
+  color: var(--fg);
+  border-radius: 6px;
+}
+.calendarGrid button,
+.hours div {
+  font-size: 12px;
+  height: 100%;
+  min-width: 0;
+}
+#health :is(.calendarGrid, .hours, .healthLegend) [data-level="none"] {
+  --tone: var(--line);
+}
+#health :is(.calendarGrid, .hours) [data-level="none"] {
+  color: var(--muted);
+  background: var(--bg);
+}
+.calendarGrid button[aria-pressed="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  font-weight: 700;
+}
+.healthLegend,
+.healthLegend span {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 14px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.healthLegend span {
+  gap: 5px;
+}
+.healthLegend span:before {
+  content: "";
+  background: var(--tone);
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+}
+.hours {
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 10px;
+}
+.dayInfo .healthMetrics {
+  margin: 10px 0;
+  padding: 8px 12px;
+}
+.hours div {
+  text-align: center;
+  line-height: 26px;
+}
+@media (max-width: 1080px) {
+  [data-theme="aurora"] nav button {
+    padding-inline: 7px;
+  }
+}
+@media (max-width: 950px) {
+  [data-theme="aurora"] nav {
+    gap: 1px;
+  }
+  [data-theme="aurora"] .switchbox > div {
+    font-size: 11px;
+  }
+  [data-theme="apricot"] .brand {
+    padding: 12px 0;
+  }
+  [data-theme="apricot"] nav button {
+    padding: 7px 0;
+  }
+  .healthRatio {
+    width: 74px;
+    height: 74px;
+  }
+  .healthRatio > div {
+    width: 64px;
+    height: 64px;
+  }
+  .healthRatio b {
+    font-size: 20px;
+  }
+  .healthFinding {
+    gap: 10px;
+  }
+  .calendarGrid {
+    gap: 5px;
+  }
+  .healthMetrics strong {
+    font-size: 14px;
+  }
+}

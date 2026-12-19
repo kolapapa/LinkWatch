@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="aurora">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -11,6 +11,11 @@
     <link rel="stylesheet" href="app.css" />
     <link rel="stylesheet" href="policy.css" />
     <link rel="stylesheet" href="targets.css" />
+    <link rel="stylesheet" href="overview.css" />
+    <link rel="stylesheet" href="themes.css" />
+    <link rel="stylesheet" href="dashboard.css" />
+    <link rel="stylesheet" href="health.css" />
+    <link rel="stylesheet" href="services.css" />
   </head>
   <body>
     <aside>
@@ -24,11 +29,13 @@
             stroke-linejoin="round"
             stroke-width="3"
           /></svg
-        >LinkWatch
+        ><span>LinkWatch</span>
       </div>
       <nav>
         <button data-tab="home" class="selected">
           <i data-icon="home"></i>网络概览</button
+        ><button data-tab="health"><i data-icon="pulse"></i>健康中心</button
+        ><button data-tab="services"><i data-icon="globe"></i>服务监控</button
         ><button data-tab="log"><i data-icon="history"></i>连接历史</button
         ><button data-tab="settings"><i data-icon="flow"></i>切换策略</button
         ><button data-tab="prefs"><i data-icon="settings"></i>偏好设置</button>
@@ -85,6 +92,57 @@
       <div id="warning" role="alert" hidden></div>
       <div id="guard" hidden></div>
       <section id="home">
+        <article id="focus">
+          <div id="outletLabel"></div>
+          <h2 id="headline"></h2>
+          <small id="outletNote"></small>
+          <div id="dial"><div><small>出口延迟</small><strong id="delay">—</strong><span>ms</span></div></div>
+          <div id="plot">
+            <div class="heading"><small>近 1 小时 · 出口延迟</small><div class="space"></div><small id="plotScale"></small></div>
+            <svg viewBox="0 0 540 134" preserveAspectRatio="none" role="img" aria-label="当前出口最近一小时的巡检延迟"></svg>
+            <small id="noSamples">等待定时巡检</small>
+            <div class="axis"><span>1 小时前</span><span>30 分钟前</span><span>现在</span></div>
+          </div>
+          <div id="liveStats">
+            <div><small>↓ 下载</small><strong id="rx">—</strong> MB/s</div>
+            <div><small>↑ 上传</small><strong id="tx">—</strong> MB/s</div>
+            <div><small>Wi-Fi 可用率 · 1 小时</small><strong id="wifiPct">—</strong> %</div>
+          </div>
+        </article>
+        <article id="topology" aria-label="网络拓扑">
+          <div class="heading">
+            <h2 id="mapTitle">当前出口</h2>
+            <span id="mapRoute"></span>
+            <div class="space"></div>
+            <button id="mapToggle" class="text" aria-expanded="false">查看拓扑</button>
+            <button id="demoStart" class="text">▷ 体验断网 · 15 秒</button>
+            <button id="demoExit" class="text" hidden>退出演示</button>
+          </div>
+          <div id="networkMap">
+            <svg viewBox="0 0 800 212" preserveAspectRatio="none" aria-hidden="true">
+              <g id="wifiPath"><path/><path/></g>
+              <g id="backupPath"><path/><path/></g>
+            </svg>
+            <button id="mapMac"></button>
+            <button id="mapWiFi"></button>
+            <button id="mapUSB"></button>
+            <button id="mapGlobe"></button>
+          </div>
+          <div class="heading mapFooter" id="mapLive">
+            <strong id="readyState"></strong><small id="readyWhy"></small>
+            <div class="space"></div>
+            <button class="text" id="verifyBackup" title="手动诊断两条线路，会产生少量流量">重新验证</button>
+            <button class="text" id="addBackup" data-tab="prefs">＋ 添加备用线路</button>
+          </div>
+          <div class="heading mapFooter" id="mapDemo" hidden>
+            <span id="demoCaption" role="status"></span>
+            <progress id="demoTime" max="15" value="0" aria-label="演示进度"></progress>
+            <button class="text" id="demoPause">暂停</button>
+            <button class="text" id="demoReplay">重播</button>
+          </div>
+          <small id="demoNote" hidden>默认策略加速模拟 · 不发探测、不改网、不写历史。下方保留真实数据。</small>
+          <small id="mapInfo" hidden></small>
+        </article>
         <div class="panels" id="links"></div>
         <article id="trend">
           <div class="heading">
@@ -120,6 +178,36 @@
           </div>
           <div id="recent"></div>
         </article>
+      </section>
+      <section id="services" hidden>
+        <div class="heading svcTools">
+          <button id="svcAuto" disabled role="switch" aria-label="定时检测服务" aria-checked="false"></button>
+          <span id="svcSchedule"></span><div class="space"></div>
+          <button class="text" id="svcEdit" aria-expanded="false">管理服务</button>
+          <button class="outline" id="svcSingle" disabled>检测 Wi-Fi</button>
+          <button class="primary" id="svcBoth" disabled>双线对比</button>
+        </div>
+        <p class="svcNote">通过网卡直连 HTTPS，绕过系统代理。双线对比会使用少量备用流量。结果不参与自动切换。</p>
+        <article class="panel" id="svcEditor" hidden>
+          <div class="heading"><h2>选择服务</h2><div class="space"></div><small>最多 8 个 · 更改列表会清空本页样本</small></div>
+          <div id="svcChoices"></div>
+          <form id="svcForm"><input id="svcHost" placeholder="自定义域名，如 example.com" aria-label="自定义域名" maxlength="253" autocapitalize="off" spellcheck="false"/><button class="outline">添加</button></form>
+          <div class="heading"><small id="svcError" role="alert"></small><div class="space"></div><button class="text" id="svcCancel">取消</button><button class="primary" id="svcSave">保存服务</button></div>
+        </article>
+        <div id="svcResults" aria-live="polite"></div>
+        <p class="svcNote">趋势从左到右展示本次运行最近 24 轮 Wi-Fi 样本。开启系统通知后，连续两轮定时异常和恢复时提醒。</p>
+      </section>
+      <section id="health" hidden>
+        <div class="heading healthNav">
+          <div class="segment" role="group" aria-label="健康中心视图">
+            <button data-health="exam" class="selected" aria-pressed="true">网络体检</button>
+            <button data-health="events" aria-pressed="false">故障复盘</button>
+            <button data-health="calendar" aria-pressed="false">健康日历</button>
+          </div>
+          <div class="space"></div>
+          <button class="outline" id="exportHealth" disabled>导出脱敏报告</button>
+        </div>
+        <div id="healthContent" aria-live="polite">正在读取本地记录…</div>
       </section>
       <section id="log" hidden>
         <div class="bar">
@@ -245,7 +333,27 @@
       </section>
       <section id="prefs" hidden>
         <article>
+          <h2>界面主题</h2>
+          <div id="themes" role="group" aria-label="界面主题">
+            <button data-choice="1" data-theme="sea"><i></i>A · 海盐青<small>线路拓扑</small></button>
+            <button data-choice="0" data-theme="aurora"><i></i>B · 极夜绿<small>实时延迟 · 默认</small></button>
+            <button data-choice="2" data-theme="apricot"><i></i>C · 杏橘<small>连接状态</small></button>
+          </div>
+          <small>主窗口和快捷面板同步切换，重新打开后保留选择。</small>
+        </article>
+        <article>
           <h2>监测与接管</h2>
+          <div class="row">
+            <div>菜单栏显示<small>趋势取最近 16 轮定时巡检。B 表示备用出口，! 表示故障。速率按 MB/s 显示，每秒读取本机网卡计数。</small></div>
+            <select id="trayMode" aria-label="菜单栏显示">
+              <option value="0">仅图标</option>
+              <option value="1">当前延迟</option>
+              <option value="2">延迟趋势</option>
+              <option value="3">趋势和延迟</option>
+              <option value="4">实时速率</option>
+              <option value="5">当前出口</option>
+            </select>
+          </div>
           <div class="row">
             <div>
               自动切换<small
@@ -312,7 +420,7 @@
           <div class="row">
             <div>
               系统通知<small
-                >状态变化与切换时提醒，首次发送可能需要授权。</small
+                >状态变化、切换及服务异常和恢复时提醒，首次发送可能需要授权。</small
               >
             </div>
             <button
@@ -461,7 +569,11 @@
     <div id="toast" role="status" hidden></div>
     <script src="devices.js"></script>
     <script src="latency.js"></script>
+    <script src="themes.js"></script>
+    <script src="overview.js"></script>
+    <script src="health.js"></script>
     <script src="app.js"></script>
+    <script src="services.js"></script>
     <script src="targets.js"></script>
     <script src="policy.js"></script>
   </body>

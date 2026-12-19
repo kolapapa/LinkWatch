@@ -1,0 +1,138 @@
+.svcTools,
+.svcSummary,
+#svcEditor .heading {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.svcNote {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.65;
+  margin: 10px 0 18px;
+}
+.svcSummary {
+  margin: 18px 0 12px;
+}
+.svcGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.svcCard.panel {
+  margin: 0;
+  padding: 17px 20px;
+  min-width: 0;
+}
+.svcCard .heading {
+  margin: 0;
+  gap: 5px;
+}
+.svcCard .heading b {
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+.svcCard .heading small {
+  color: var(--accent);
+  white-space: nowrap;
+}
+.svcCard > small {
+  overflow-wrap: anywhere;
+}
+.svcLines {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 13px 0;
+  gap: 10px;
+}
+.svcLine {
+  display: grid;
+  gap: 4px;
+  background: var(--bg);
+  padding: 10px 13px;
+  border-radius: 12px;
+}
+.svcLine strong {
+  font-size: 24px;
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+}
+.svcLine span {
+  font-size: 12px;
+  color: var(--svc);
+}
+#services [data-tone="good"] {
+  --svc: var(--green);
+}
+#services [data-tone="bad"] {
+  --svc: var(--red);
+}
+#services [data-tone="limited"] {
+  --svc: var(--gold);
+}
+#services [data-tone="none"] {
+  --svc: var(--muted);
+}
+.svcBars {
+  display: grid;
+  grid-template-columns: repeat(24, 1fr);
+  gap: 3px;
+}
+.svcBars i {
+  background: var(--svc);
+  height: 9px;
+  border-radius: 3px;
+}
+.svcBars [data-tone="none"] {
+  opacity: 0.18;
+}
+#svcForm,
+#svcChoices {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+#svcChoices button {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+#svcChoices [aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--sub);
+  border-color: var(--accent);
+}
+#svcHost {
+  flex: 1;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  color: var(--fg);
+  padding: 9px 12px;
+  border-radius: 9px;
+  font: inherit;
+}
+#svcError {
+  color: var(--red);
+}
+@media (max-width: 960px) {
+  [data-theme="aurora"] nav button {
+    font-size: 12px;
+    padding-inline: 5px;
+  }
+  [data-theme="apricot"] nav button {
+    padding-block: 4px;
+    gap: 3px;
+  }
+  .svcCard.panel {
+    padding: 13px;
+  }
+  .svcLine {
+    padding: 8px;
+  }
+  .svcTools {
+    gap: 6px;
+    font-size: 12px;
+  }
+  .svcTools button:not([role="switch"]) {
+    padding-inline: 9px;
+  }
+}

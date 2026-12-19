@@ -66,7 +66,13 @@ function notice(message) {
   $("notice").hidden = !message;
   $("notice").textContent = message;
 }
+const wifiFork = $("wifiWire").getAttribute("d");
 function render(s) {
+  applyTheme(s.Config.Theme);
+  const single = singleLine(s);
+  $("usb").style.display = single ? "none" : "";
+  $("wifi").style.top = single ? "51%" : "23.5%";
+  $("wifiWire").setAttribute("d", single ? "M62 71H123M182 71H245" : wifiFork);
   const n = s.Net,
     c = s.Config;
   const usb = n.Label || n.USB.Name || "备用线路";
@@ -101,16 +107,16 @@ function render(s) {
     .style.setProperty(
       "--route",
       !c.Monitor
-        ? "#c5cee1"
+        ? "var(--muted)"
         : vpn
-          ? "#cdbaff"
+          ? "var(--violet)"
           : bad
-            ? "#ffabaa"
+            ? "var(--red)"
             : stale
-              ? "#c5cee1"
+              ? "var(--muted)"
               : route === "USB" || current?.State !== "ok"
-                ? "#ffc07a"
-                : "#67efd2",
+                ? "var(--gold)"
+                : "var(--green)",
     );
   const role = (k) =>
     !n[k].IP || s[k].State === "down"
@@ -149,7 +155,8 @@ function render(s) {
             ? ""
             : role(id === "wifiWire" ? "WiFi" : "USB")),
     );
-    $(id).style.display = id === "otherWire" && !vpn ? "none" : "";
+    const hidden = id === "otherWire" ? !vpn : single && id === "usbWire";
+    $(id).style.display = hidden ? "none" : "";
   }
   $("flow").setAttribute(
     "d",
@@ -174,7 +181,7 @@ function render(s) {
   action("check").disabled = pending === "check" || s.Manual;
   $("check").textContent = action("check").disabled ? "诊断中…" : "立即诊断";
   for (const key of ["monitor", "auto"]) action(key).disabled = !!pending;
-  notice(s.Warning || detail || (c.Monitor && n.Guard) || "");
+  notice(s.Warning || detail || (c.Monitor && showGuard(s) && n.Guard) || "");
 }
 function latencyBand(ms) {
   if (ms > 500) return "severe";
@@ -322,7 +329,7 @@ document.addEventListener("click", async (e) => {
       render(state);
       await call("Desk.Check");
       state = await call("Desk.State");
-      detail = lineSummary("WiFi") + "\n" + lineSummary("USB");
+      detail = singleLine(state) ? lineSummary("WiFi") : lineSummary("WiFi") + "\n" + lineSummary("USB");
     } else if (key === "monitor" || key === "auto") {
       pending = key;
       render(state);

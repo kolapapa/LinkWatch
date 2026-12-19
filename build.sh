@@ -18,11 +18,11 @@ fi
 go build -tags mygo_updates -trimpath -ldflags="$flags" -o "$app/Contents/MacOS/LinkWatch" .
 licenses="$app/Contents/Resources/Licenses"
 mkdir -p "$licenses"
-cp "$(go env GOROOT)/LICENSE" "$licenses/Go.txt"
+install -m 0644 "$(go env GOROOT)/LICENSE" "$licenses/Go.txt"
 go list -tags mygo_updates -deps -f '{{if and .Module (not .Module.Main)}}{{.Module.Path}} {{.Module.Dir}}{{end}}' . > "$app/Contents/modules.tmp"
 sort -u "$app/Contents/modules.tmp" | while read -r module dir; do
   [ -n "$module" ] || continue
-  cp "$dir/LICENSE" "$licenses/$(printf '%s' "$module" | tr / _).txt"
+  install -m 0644 "$dir/LICENSE" "$licenses/$(printf '%s' "$module" | tr / _).txt"
 done
 rm "$app/Contents/modules.tmp"
 codesign --force --sign - "$app"
