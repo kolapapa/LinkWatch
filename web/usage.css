@@ -1,0 +1,160 @@
+#usageCards,
+.usagePlots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+}
+#usage article,
+#budgetForm {
+  padding: 16px 20px;
+  margin: 0;
+  min-width: 0;
+}
+#usage h2 {
+  margin: 0;
+  font-size: 14px;
+}
+#usage .heading {
+  gap: 8px;
+}
+.quota {
+  --fill: var(--accent);
+}
+.quota[data-stage="near"] {
+  --fill: var(--gold);
+}
+.quota[data-stage="over"] {
+  --fill: var(--red);
+}
+.quotaAmount {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-weight: 560;
+  font-size: 29px;
+  font-variant-numeric: tabular-nums;
+  margin-top: 9px;
+}
+.quotaAmount span {
+  font-size: 15px;
+  color: var(--fill);
+}
+.quotaTrack {
+  margin: 9px 0 5px;
+  height: 7px;
+  border-radius: 9px;
+  background: var(--line);
+  overflow: hidden;
+}
+.quotaTrack div {
+  background: var(--fill);
+  height: 100%;
+  border-radius: 9px;
+}
+#usageBars,
+#barDates {
+  display: grid;
+  grid-template-columns: repeat(14, 1fr);
+  gap: 5px;
+  align-items: end;
+}
+#usageBars {
+  margin: 18px 0 7px;
+  height: 95px;
+}
+#usageBars div {
+  border-radius: 4px 4px 1px 1px;
+  background: color-mix(in srgb, var(--accent) 45%, var(--sub));
+}
+#usageBars div:is(:hover, :last-child) {
+  background: var(--accent);
+}
+#barDates,
+#usageRates {
+  font-size: 11px;
+  text-align: center;
+  color: var(--muted);
+}
+#usageRates {
+  margin-top: 13px;
+  text-align: left;
+  font-size: 12px;
+}
+#usageRates b {
+  margin-right: 10px;
+  font-weight: 550;
+}
+#usageChart {
+  width: 100%;
+  height: 95px;
+  margin-top: 5px;
+  display: block;
+  background: repeating-linear-gradient(
+    0deg,
+    var(--line) 0 1px,
+    transparent 1px 30px
+  );
+}
+#usageChart polyline {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+#usageRates b:first-child,
+#usageChart polyline:first-child {
+  color: var(--accent);
+}
+#usageRates b:last-child,
+#usageChart polyline:last-child {
+  color: var(--violet);
+}
+.usageList {
+  margin-top: 8px;
+  max-height: 112px;
+  overflow: auto;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.usageList .heading {
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+}
+#budgetForm {
+  border-radius: 14px;
+  background: var(--sub);
+  margin-bottom: 14px;
+}
+#budgetForm .heading {
+  flex-wrap: wrap;
+}
+#budgetForm input {
+  width: 94px;
+  color: var(--fg);
+  font: inherit;
+  padding: 6px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+#budgetForm label {
+  font-size: 13px;
+}
+@media (max-width: 960px) {
+  .healthNav .segment button {
+    padding-inline: 9px;
+  }
+  #usage article {
+    padding: 14px;
+  }
+  .quotaAmount {
+    font-size: 23px;
+  }
+  #usageBars,
+  #barDates {
+    gap: 3px;
+  }
+}

@@ -24,6 +24,7 @@ const (
 )
 
 type settings struct {
+	Budget                         budget
 	Watch                          servicePlan
 	Theme                          int
 	TrayMode                       int `json:",omitempty"`
@@ -78,7 +79,10 @@ func (e *engine) loadSettings(pending bool) error {
 	if cfg.Theme < themeAurora || cfg.Theme > themeApricot {
 		cfg.Theme = themeAurora
 	}
-	if cfg.TrayMode < trayIcon || cfg.TrayMode > trayRoute {
+	if !cfg.Budget.valid() {
+		cfg.Budget = budget{}
+	}
+	if cfg.TrayMode < trayIcon || cfg.TrayMode > trayBudget {
 		cfg.TrayMode = trayIcon
 	}
 	if pending || !cfg.Monitor {

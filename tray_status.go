@@ -20,6 +20,7 @@ const (
 	trayBoth
 	traySpeed
 	trayRoute
+	trayBudget
 )
 
 func (s snapshot) outlet() (int, string, check) {
@@ -48,6 +49,8 @@ func trayText(s snapshot, r rates) string {
 	switch s.Config.TrayMode {
 	case trayPulse:
 		return mark
+	case trayBudget:
+		return mark + s.UsageTitle
 	case trayRoute:
 		return fmt.Sprintf("%s%5s", mark, route)
 	case traySpeed:

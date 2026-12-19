@@ -156,13 +156,17 @@ const healthCenter = (() => {
     <small>正常 ${day.Good} · 部分可达 ${day.Partial} · 故障 ${day.Down} · 未连接 ${day.Absent} · 未知 ${day.Unknown}</small><p>颜色取时段内最差的有效状态。可用率按正常巡检占有效样本的比例计算，排除未知和手动体检。暂停或休眠时不填补数据。</p></article>`;
   }
   function paint() {
+    const usage = page === "usage";
+    $("usage").hidden = $("budgetEdit").hidden = !usage;
+    $("healthContent").hidden = usage;
+    $("exportHealth").hidden = usage || page === "calendar";
+    if (usage) return usageView.refresh();
     if (!report) return;
     const open = new Set(
       all("#health details[open]").map((d) => d.dataset.proof),
     );
     $("healthContent").innerHTML = { exam, events, calendar }[page]();
     for (const d of all("#health details")) d.open = open.has(d.dataset.proof);
-    $("exportHealth").hidden = page === "calendar";
     $("exportHealth").disabled =
       page === "exam" ? !report.Exam : !report.Events?.length;
   }
@@ -176,6 +180,7 @@ const healthCenter = (() => {
   }
   async function refresh() {
     if ($("health").hidden) return;
+    if (page === "usage") return usageView.refresh();
     const id = ++revision;
     try {
       const result = await call("Health");

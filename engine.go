@@ -16,6 +16,7 @@ import (
 )
 
 type snapshot struct {
+	UsageTitle                   string
 	Pulse                        [2][16]int
 	BackupStatus, BackupReason   string
 	BackupExpires, CooldownUntil int64
@@ -37,6 +38,7 @@ type engine struct {
 	pausing           atomic.Int32
 	mu                sync.RWMutex
 	view              snapshot
+	usage             usageTracker
 	services          serviceMonitor
 	history           archive
 	sw                switcher
@@ -95,6 +97,7 @@ func openEngine(sw switcher) (*engine, error) {
 		e.record(&e.view, record{At: time.Now().Unix(), Kind: "系统", Action: e.view.Message, Note: e.view.Warning})
 	}
 	e.view.Owned = e.sw.held != nil
+	e.loadUsage()
 	e.resetServices()
 	e.view.Config = e.cfg
 	e.view.Count = len(e.history.rows)
@@ -105,6 +108,14 @@ func (e *engine) state() snapshot    { e.mu.RLock(); defer e.mu.RUnlock(); retur
 func (e *engine) publish(s snapshot) {
 	s.Config = e.cfg
 	s.Owned = e.sw.held != nil
+	next := source(s)
+	if e.suspended || e.closed {
+		next = usageSource{}
+	}
+	if e.usage.src != next {
+		e.sampleUsage(time.Now(), next, true)
+	}
+	s.UsageTitle = e.usage.title(time.Now(), e.cfg.Budget)
 	s.BackupStatus, s.BackupReason, s.BackupExpires = s.readiness()
 	s.Count = len(e.history.rows)
 	e.mu.Lock()
@@ -355,7 +366,7 @@ func (e *engine) configure(key string, val int) error {
 		case "notify":
 			cfg.Notify = on
 		case "trayMode":
-			if val < 0 || val > trayRoute {
+			if val < 0 || val > trayBudget {
 				return errors.New("未知菜单栏样式")
 			}
 			cfg.TrayMode = val
@@ -635,5 +646,6 @@ func (e *engine) shutdown() error {
 	e.closed = true
 	e.stopServices()
 	e.schedule(0)
+	e.sampleUsage(time.Now(), usageSource{}, true)
 	return e.sw.restore()
 }

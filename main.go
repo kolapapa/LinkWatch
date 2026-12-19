@@ -95,13 +95,16 @@ func (d *Desk) Change(key string, value int) error {
 	return d.app.configure(key, value)
 }
 func (d *Desk) Clear() error {
-	if !confirm("清空本地历史？", "所有探测、故障事件、切换记录和 90 天健康日历将永久删除，不会改变设置或恢复快照。", "清空") {
+	if !confirm("清空本地历史？", "所有探测、故障事件、备用流量统计、切换记录和 90 天健康日历将永久删除，不会改变设置或恢复快照。", "清空") {
 		return nil
 	}
 	e := d.app
 	e.op.Lock()
 	defer e.op.Unlock()
 	if err := e.history.clear(); err != nil {
+		return err
+	}
+	if err := e.clearUsage(); err != nil {
 		return err
 	}
 	e.resetServices()
@@ -124,6 +127,7 @@ func (d *Desk) Export() error {
 	return errors.Join(writeCSV(f, rows), f.Close())
 }
 func runUI(e *engine) {
+	e.usage.read = readCounters
 	exe, _ := os.Executable()
 	home, _ := os.UserHomeDir()
 	needsInstall := outsideApplications(exe, home)
@@ -194,6 +198,7 @@ func runUI(e *engine) {
 		if updates.Status().Phase != "disabled" {
 			go updates.schedule(ctx)
 		}
+		go e.watchUsage(ctx)
 		go e.watchTray(ctx, tray, updates)
 		mygo.Power.OnSuspend(func() { go e.wake(true) })
 		mygo.Power.OnResume(func() { go e.wake(false) })

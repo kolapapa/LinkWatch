@@ -15,6 +15,7 @@
     <link rel="stylesheet" href="themes.css" />
     <link rel="stylesheet" href="dashboard.css" />
     <link rel="stylesheet" href="health.css" />
+    <link rel="stylesheet" href="usage.css" />
     <link rel="stylesheet" href="services.css" />
   </head>
   <body>
@@ -203,11 +204,26 @@
             <button data-health="exam" class="selected" aria-pressed="true">网络体检</button>
             <button data-health="events" aria-pressed="false">故障复盘</button>
             <button data-health="calendar" aria-pressed="false">健康日历</button>
+            <button data-health="usage" aria-pressed="false">备用流量</button>
           </div>
           <div class="space"></div>
+          <button class="outline" id="budgetEdit" hidden aria-expanded="false">设置预算</button>
           <button class="outline" id="exportHealth" disabled>导出脱敏报告</button>
         </div>
         <div id="healthContent" aria-live="polite">正在读取本地记录…</div>
+        <div id="usage" hidden>
+          <form id="budgetForm" hidden>
+            <div class="heading"><label>每日 MB <input type="number" id="dailyMB" min="0" max="10000000" required></label><label>每月 MB <input type="number" id="monthlyMB" min="0" max="10000000" required></label><div class="space"></div><button class="text" type="button" id="budgetCancel">取消</button><button class="primary">保存预算</button></div>
+            <p>0 表示不设限。开启系统通知后，达到 80% 和 100% 时提醒。超额不会断网。</p>
+          </form>
+          <div id="usageCards"></div>
+          <div class="usagePlots">
+            <article><div class="heading"><h2>每日用量</h2><div class="space"></div><small id="usageSum"></small></div><div id="usageBars"></div><div id="barDates"></div></article>
+            <article><div class="heading"><h2>备用实时速率</h2><div class="space"></div><small>近 60 秒</small></div><div id="usageRates"></div><svg viewBox="0 0 360 90" preserveAspectRatio="none" id="usageChart" role="img" aria-label="备用线路下载和上传速率"></svg></article>
+          </div>
+          <article id="usageSessions"></article>
+          <p id="usageFoot"></p>
+        </div>
       </section>
       <section id="log" hidden>
         <div class="bar">
@@ -352,6 +368,7 @@
               <option value="3">趋势和延迟</option>
               <option value="4">实时速率</option>
               <option value="5">当前出口</option>
+              <option value="6">备用剩余预算</option>
             </select>
           </div>
           <div class="row">
@@ -573,6 +590,7 @@
     <script src="overview.js"></script>
     <script src="health.js"></script>
     <script src="app.js"></script>
+    <script src="usage.js"></script>
     <script src="services.js"></script>
     <script src="targets.js"></script>
     <script src="policy.js"></script>

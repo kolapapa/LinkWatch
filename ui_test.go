@@ -170,6 +170,7 @@ func TestMain(m *testing.M) {
 				return
 			}
 			seedServiceSamples(e)
+			seedUsage(e)
 			themes := []string{"aurora", "sea", "apricot"}
 			for _, id := range []int{1, 2, 0} {
 				eval(`document.querySelector('nav [data-tab=prefs]').click()`)
@@ -210,6 +211,34 @@ func TestMain(m *testing.M) {
 				if !wait(`all('.timeline li').length>=4 && $('healthContent').innerText.includes('已恢复')`) || !screenshot(w, themes[id]+"-events") {
 					return
 				}
+				eval(`document.querySelector('[data-health=usage]').click()`)
+				if !wait(`all('#usageBars div').length===14 && all('.quota').length===2 && $('exportHealth').hidden && !$('budgetEdit').hidden && all('#usageChart polyline').length===2`) {
+					return
+				}
+				if id == 1 {
+					eval(`$('budgetEdit').click();$('dailyMB').value=3000;$('monthlyMB').value=30000;$('budgetForm').requestSubmit()`)
+					if !wait(`$('budgetForm').hidden && $('usageCards').innerText.includes('3.00 GB')`) {
+						return
+					}
+				}
+				if !wait(`$('toast').hidden`) {
+					return
+				}
+				eval(`window.usageRedrawn=false;new MutationObserver((changes,observer)=>{observer.disconnect();window.usageRedrawn=true}).observe($('usageChart'),{childList:true})`)
+				if !wait(`window.usageRedrawn`) {
+					return
+				}
+				eval(`usageView.chart(Array.from({length:60},(_,i)=>({Down:8+6*Math.sin(i/4)+2*Math.cos(i*2)+(i>25&&i<39?14:0),Up:2+Math.sin(i/2)+Math.sin(i*3)})))`)
+				if !screenshot(w, themes[id]+"-usage") {
+					return
+				}
+				if id == 0 {
+					eval(`$('budgetEdit').click()`)
+					if !screenshot(w, "budget-editor") {
+						return
+					}
+					eval(`$('budgetCancel').click()`)
+				}
 				eval(`document.querySelector('.timeline details').open=true;document.querySelector('[data-health=calendar]').click()`)
 				if !wait(`all('[data-day]').length===90 && all('.hours div').length===24 && $('exportHealth').hidden`) || !screenshot(w, themes[id]+"-calendar") {
 					return
@@ -231,7 +260,7 @@ func TestMain(m *testing.M) {
 					return
 				}
 				eval(`document.querySelector('nav [data-tab=health]').click()`)
-				for _, tab := range []string{"events", "exam"} {
+				for _, tab := range []string{"usage", "events", "exam"} {
 					eval(fmt.Sprintf(`document.querySelector('[data-health="%s"]').click()`, tab))
 					if !wait(`$('health').scrollWidth<=$('health').clientWidth+1`) {
 						return
@@ -299,7 +328,7 @@ func TestMain(m *testing.M) {
 				return
 			}
 			fmt.Println("menu opened software updates")
-			for _, mode := range []int{trayLatency, trayPulse, trayBoth, traySpeed, trayRoute, trayIcon} {
+			for _, mode := range []int{trayLatency, trayPulse, trayBoth, traySpeed, trayRoute, trayBudget, trayIcon} {
 				eval(fmt.Sprintf(`$('trayMode').value='%d';$('trayMode').dispatchEvent(new Event('change'))`, mode))
 				if !wait(fmt.Sprintf(`!busy && (state.Config.TrayMode||0)===%d`, mode)) {
 					return
