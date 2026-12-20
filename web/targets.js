@@ -51,7 +51,12 @@ const optionsEditor = (() => {
       (adjusted ? "部分阈值已随范围调整。" : "") +
       `故障 ≤ ${p.MaxPass} 项 · 备用 ≥ ${p.BackupVotes} 项 · 恢复 ≥ ${p.RecoveryVotes} 项。保存策略后生效。`;
   }
+  $("criticalTCP").oninput = (e) => {
+    p.CriticalTCP = e.target.value.trim();
+    totals();
+  };
   function renderTargets() {
+    $("criticalTCP").value = p.CriticalTCP || "";
     $("targetList").innerHTML = p.Targets.map((t, i) => {
       const dns = t.Protocol === "DNS",
         ping = t.Protocol === "ICMP";

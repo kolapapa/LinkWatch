@@ -88,7 +88,13 @@ func backtest(name string, p Rules, rows []record) backtestResult {
 			guard = "未记录 Wi-Fi 出口"
 		}
 		u, verified := recordedCheck(p, r.USB, false)
-		need := counts.needBackup(p, owned, w)
+		if !p.hasTCPHistory(w, u, verified) {
+			out.Missing++
+			counts = streak{}
+			owned = false
+			continue
+		}
+		need := counts.needBackup(p, owned, p.effectiveWiFi(w, u))
 		if need && guard != "" {
 			out.Protected++
 		}

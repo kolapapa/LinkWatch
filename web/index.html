@@ -573,6 +573,11 @@
           <p>
             每个参与判断的目标算一票。仅诊断项只在异常或手动诊断时运行，停用项不会发请求。
           </p>
+          <div class="criticalService">
+            <label for="criticalTCP">关键服务保护 · TCP</label>
+            <input id="criticalTCP" type="text" maxlength="21" spellcheck="false" autocomplete="off" placeholder="公网 IPv4:端口 · 留空关闭">
+            <small>每轮检查 Wi-Fi。连接失败时会使用备用流量复核。只有备用端口可达且网页等常规检测达标，才按故障轮次接管或延后切回。两边都失败时沿用常规策略。</small>
+          </div>
           <div id="targetList"></div>
           <small class="targetHelp"
             >网页填写公网域名或 IPv4，可附路径，不带参数、凭据或端口。DNS 查询 A

@@ -13,6 +13,7 @@ type Rules struct {
 	MaxPass, FailWindow, RecoveryWindow, BackupRounds int
 	Timeout                                           int
 	Full                                              bool
+	CriticalTCP                                       string
 	Targets                                           []Target
 }
 
@@ -20,6 +21,9 @@ func defaults() Rules {
 	return Rules{Interval: 60, Retry: 30, Failures: 2, BackupVotes: 2, RecoveryInterval: 30, Recoveries: 2, RecoveryVotes: 2, BackupRounds: 1, Timeout: 3, Targets: defaultTargets()}
 }
 func (p Rules) validate() error {
+	if err := validateEndpoint(p.CriticalTCP); err != nil {
+		return err
+	}
 	if err := p.validateTargets(); err != nil {
 		return err
 	}
@@ -94,6 +98,25 @@ type verdict struct {
 
 // Both the scheduler and the preview call this function. It performs no probes or writes.
 func (p Rules) decide(s streak, owned bool, w, u check, guard string, auto bool) verdict {
+	d := p.decideLines(s, owned, p.effectiveWiFi(w, u), u, guard, auto)
+	if d.Move != "" && p.CriticalTCP != "" {
+		d.Delay = min(d.Delay, p.Retry)
+	}
+	if p.CriticalTCP != "" && w.TCPState != "" {
+		if !owned && w.TCPState == down && w.State == good {
+			d.Delay = min(d.Delay, p.Retry)
+			if u.TCPState == good && !p.passes(u, p.BackupVotes) {
+				d.Reason = "备用常规检测未达标，保留 Wi-Fi 并复查"
+			} else if u.TCPState == down {
+				d.Reason = "两线均不可达，按常规检测保留 Wi-Fi"
+			}
+		}
+		d.Reason = tcpSummary(w, u) + " · " + d.Reason
+	}
+	return d
+}
+
+func (p Rules) decideLines(s streak, owned bool, w, u check, guard string, auto bool) verdict {
 	d := verdict{Delay: p.Retry}
 	if owned {
 		d.Delay = p.RecoveryInterval

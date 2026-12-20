@@ -212,8 +212,13 @@ func analyze(rows []record, now int64) healthReport {
 			prev = nil
 			continue
 		}
-		if open == nil && (r.WiFi.State != good || r.Action == "切换保护") {
-			report.Events = append(report.Events, incident{Start: r.At, Title: diagnose(r.WiFi).Title, Status: "待确认"})
+		serviceDown := r.WiFi.TCPState == down
+		if open == nil && (serviceDown || r.WiFi.State != good || r.Action == "切换保护") {
+			title := diagnose(r.WiFi).Title
+			if serviceDown && r.WiFi.State == good {
+				title = "关键 TCP 服务不可达"
+			}
+			report.Events = append(report.Events, incident{Start: r.At, Title: title, Status: "待确认"})
 			open = &report.Events[len(report.Events)-1]
 			if prev != nil {
 				open.Previous = prev.At
@@ -229,7 +234,7 @@ func analyze(rows []record, now int64) healthReport {
 			case r.Action == "切换保护":
 				open.Status = "切换受阻"
 				open = nil
-			case r.WiFi.State == good && (r.Trace == nil || !r.Trace.Owned):
+			case !serviceDown && r.WiFi.TCPState != unknown && r.WiFi.State == good && (r.Trace == nil || !r.Trace.Owned):
 				open.Status = "已恢复"
 				open = nil
 			}

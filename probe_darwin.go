@@ -44,6 +44,8 @@ type result struct {
 	verifiedIP          string
 }
 type check struct {
+	TCPTarget   string `json:",omitempty"`
+	TCPState    string `json:",omitempty"`
 	State       string
 	Results     []result
 	Diagnostics string

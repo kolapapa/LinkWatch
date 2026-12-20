@@ -47,6 +47,7 @@ type engine struct {
 	cfg               settings
 	rotation          int
 	refs              references
+	tcp               func(link, string, time.Duration) string
 	measure           func(link, int, bool, bool, Rules) check
 	previous          string
 	suspended, closed bool
@@ -69,6 +70,7 @@ func openEngine(sw switcher) (*engine, error) {
 		history: archive{dir: dir}, sw: sw,
 		refs: make(references), refresh: make(chan struct{}, 1),
 	}
+	e.tcp = probeTCP
 	e.measure = e.refs.measure
 	if e.sw.current == nil {
 		e.sw.current = func() network { return inspect(e.cfg).protected(e.cfg) }
@@ -244,6 +246,8 @@ func (e *engine) cycle(manual bool) {
 	owned := e.sw.held != nil
 	w := e.measure(n.WiFi, e.rotation, manual || owned || e.streak.Failed > 0, manual, e.cfg.Rules)
 	e.rotation++
+	e.checkTCP(&w, n.WiFi)
+	compare := w.TCPState == down && (owned || n.Default == n.WiFi.Device && n.Guard == "")
 	v.WiFi = w
 	now := time.Now().Unix()
 	guard := e.flaps.guard(now, owned, n.Guard)
@@ -251,14 +255,20 @@ func (e *engine) cycle(manual bool) {
 	u := check{}
 	if n.USB.IP == "" {
 		u = check{At: time.Now().Unix(), State: absent}
-	} else if manual || owned || verify || n.Default == n.USB.Device || (e.cfg.Standby && time.Now().Unix()-v.USB.At >= 900) {
-		u = e.measure(n.USB, e.rotation, manual || verify, manual, e.cfg.Rules)
+	} else if manual || compare || owned || verify || n.Default == n.USB.Device || (e.cfg.Standby && time.Now().Unix()-v.USB.At >= 900) {
+		u = e.measure(n.USB, e.rotation, manual || verify || compare, manual, e.cfg.Rules)
+		if manual || compare {
+			e.checkTCP(&u, n.USB)
+		}
 	}
 	if u.State != "" {
 		v.USB = u
 	}
 	trace := &roundTrace{Before: lineRole(n), Auto: e.cfg.Auto, VPN: n.VPN != "", Proxy: n.LocalProxy, Guard: n.Guard, Voters: e.cfg.voters()}
 	msg := "手动诊断 · 不计入自动切换"
+	if manual && w.TCPState != "" {
+		msg = tcpSummary(w, u) + " · " + msg
+	}
 	action := ""
 	if !manual {
 		if owned && (!slices.Equal(n.Order, e.sw.held.After) || n.Default != n.USB.Device) {
@@ -629,7 +639,7 @@ func (e *engine) saveRules(p, expected Rules, confirmedAuto bool) error {
 	v.LastAt = 0
 	v.Last = verdict{}
 	v.Message = "策略已保存，轮次已清零"
-	if !reflect.DeepEqual(p.Targets, expected.Targets) || p.MaxPass != expected.MaxPass {
+	if p.CriticalTCP != expected.CriticalTCP || !reflect.DeepEqual(p.Targets, expected.Targets) || p.MaxPass != expected.MaxPass {
 		v.WiFi = check{}
 		v.USB = check{}
 		v.Pulse = [2][16]int{}

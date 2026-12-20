@@ -491,7 +491,11 @@ func TestMain(m *testing.M) {
 			if !wait(`$('options').open && all('.targetRow').length===10 && $('targetList').scrollWidth<=$('targetList').clientWidth`) || !capture("LINKWATCH_TARGETS_SCREENSHOT") {
 				return
 			}
-			eval(`$('addTarget').click();$('applyOptions').click()`)
+			eval(`$('criticalTCP').value='127.0.0.1:443';$('criticalTCP').dispatchEvent(new Event('input'));$('applyOptions').click()`)
+			if !wait(`$('options').open && $('optionNote').innerText.includes('关键服务')`) {
+				return
+			}
+			eval(`$('criticalTCP').value='';$('criticalTCP').dispatchEvent(new Event('input'));$('addTarget').click();$('applyOptions').click()`)
 			if !wait(`$('options').open && $('optionNote').classList.contains('error')`) {
 				return
 			}

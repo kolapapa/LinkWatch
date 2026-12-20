@@ -363,7 +363,8 @@ window.policyEditor = (() => {
     $("recalculate").disabled = saving;
     for (const b of all("[data-policy-preset]")) b.disabled = saving;
     $("actualMode").classList.toggle("selected", actual);
-    $("editTargets").textContent = `检测目标与协议 · ${voters(draft)} 项`;
+    $("editTargets").textContent = `检测目标与协议 · ${voters(draft)} 项${draft.CriticalTCP ? " + TCP" : ""}`;
+    $("editTargets").title = draft.CriticalTCP ? "已启用关键服务保护。模拟推演假设端口可达，历史回测只使用匹配的实测结果。" : "";
     $("editTargets").disabled = $("editRounds").disabled = saving;
     if (!$("settings").hidden)
       $("updated").textContent = historical
