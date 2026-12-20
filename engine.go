@@ -46,6 +46,7 @@ type engine struct {
 	streak            streak
 	cfg               settings
 	rotation          int
+	refs              references
 	measure           func(link, int, bool, bool, Rules) check
 	previous          string
 	suspended, closed bool
@@ -66,8 +67,9 @@ func openEngine(sw switcher) (*engine, error) {
 	e := &engine{
 		cfg:     settings{Monitor: true, AutoUpdate: true, AllowLocalProxy: true, Rules: defaults()},
 		history: archive{dir: dir}, sw: sw,
-		measure: probe, refresh: make(chan struct{}, 1),
+		refs: make(references), refresh: make(chan struct{}, 1),
 	}
+	e.measure = e.refs.measure
 	if e.sw.current == nil {
 		e.sw.current = func() network { return inspect(e.cfg).protected(e.cfg) }
 	}
@@ -269,6 +271,9 @@ func (e *engine) cycle(manual bool) {
 			guard = "正在停用，跳过切换"
 		}
 		d := e.cfg.decide(e.streak, owned, w, u, guard, e.cfg.Auto)
+		if w.Diagnostics != "" {
+			d.Reason = w.Diagnostics + " · " + d.Reason
+		}
 		trace.Guard, trace.Path, trace.Move = guard, d.Path, d.Move
 		e.streak = d.Counts
 		v.Last = d

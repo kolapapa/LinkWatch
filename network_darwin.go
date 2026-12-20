@@ -145,13 +145,14 @@ func dnsByDevice(text string) map[string]string {
 		return out
 	}
 	for _, part := range strings.Split(body, "resolver #") {
-		var dev, ip string
+		var dev string
+		var servers []string
 		for _, s := range strings.Split(part, "\n") {
 			k, v, _ := strings.Cut(s, " : ")
 			k = strings.TrimSpace(k)
 			v = strings.TrimSpace(v)
-			if strings.HasPrefix(k, "nameserver[") && ip == "" && net.ParseIP(v).To4() != nil {
-				ip = v
+			if strings.HasPrefix(k, "nameserver[") && net.ParseIP(v).To4() != nil && !slices.Contains(servers, v) {
+				servers = append(servers, v)
 			}
 			if k == "if_index" {
 				_, d, _ := strings.Cut(v, "(")
@@ -159,7 +160,7 @@ func dnsByDevice(text string) map[string]string {
 			}
 		}
 		if dev != "" && out[dev] == "" {
-			out[dev] = ip
+			out[dev] = strings.Join(servers, ", ")
 		}
 	}
 	return out

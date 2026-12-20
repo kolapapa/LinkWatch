@@ -21,6 +21,10 @@ func healthText(rows []record, at int64, event bool, now int64) (string, error) 
 		fmt.Fprintf(&b, "LinkWatch · 网络体检　%s\n", stamp(at))
 		for i, line := range []finding{f.WiFi, f.USB} {
 			fmt.Fprintf(&b, "\n%s · %s\n主检测 %s，平均耗时 %s\n网关 %s，DNS %s，HTTP(S) %s\n%s\n", []string{"Wi-Fi", "备用"}[i], line.Title, tested(line.Passed, line.Tested), delayLabel(line.Latency), line.Gateway, line.DNS, line.Web, line.Advice)
+			fmt.Fprintf(&b, "网页主项 DNS %s，独立 DNS 对照 %s\n", line.Resolution, line.Control)
+			if line.Transport != "" {
+				fmt.Fprintln(&b, line.Transport)
+			}
 		}
 		if t := f.Trace; t != nil {
 			yesNo := func(v bool) string {

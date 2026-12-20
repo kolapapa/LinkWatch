@@ -50,11 +50,12 @@ func exampleRounds(now int64) []record {
 }
 
 // The UI test uses a temporary engine. Keep the fixture entirely in memory.
-func seedHealthHistory(e *engine) {
+func seedHealthHistory(e *engine) int64 {
 	e.op.Lock()
 	defer e.op.Unlock()
 	now := time.Now()
-	records := append(weeklySamples(now), exampleRounds(now.Unix())...)
+	example := exampleRounds(now.Unix())
+	records := append(weeklySamples(now), example...)
 	for i := range records {
 		for _, c := range []*check{&records[i].WiFi, &records[i].USB} {
 			if !measured(*c) {
@@ -97,6 +98,7 @@ func seedHealthHistory(e *engine) {
 		a.days[d.Format(time.DateOnly)] = day
 	}
 	e.publish(e.state())
+	return example[1].At
 }
 
 func TestHealthEvidence(t *testing.T) {

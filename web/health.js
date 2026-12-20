@@ -36,15 +36,16 @@ const healthCenter = (() => {
             : "var(--red)"
         : "var(--muted)";
       const ratio = f.Tested ? f.Passed / f.Tested : 0;
-      return `<article class="healthCard"><div class="heading"><h2>${title}</h2><div class="space"></div>${dot(sample?.[key])}<small>${esc(labels[sample?.[key]?.State] || "未测")}</small></div>
+      return `<article class="healthCard"><div class="heading"><h2>${title}</h2><div class="space"></div>${dot(sample?.[key])}<small>${esc(f.Tested && f.Tested === items?.filter((r) => !r.Aux && r.Problem?.startsWith("DNS ")).length ? "解析异常" : labels[sample?.[key]?.State] || "未测")}</small></div>
       <div class="healthFinding"><div class="healthRatio" style="--pass:${ratio}turn;--tone:${color}"><div><b>${f.Tested ? `${f.Passed}/${f.Tested}` : "—"}</b><small>主检测</small></div></div>
       <div><h3>${esc(f.Title)}</h3><p>${esc(f.Advice)}</p></div></div>
-      ${fact("网关响应", f.Gateway)}${fact("DNS 解析", f.DNS)}${fact("HTTP / HTTPS", f.Web)}${fact("主检测平均耗时", f.Latency ? f.Latency + " ms" : "—")}
+      ${fact("网关响应", f.Gateway)}${fact("主检测平均耗时", f.Latency ? f.Latency + " ms" : "—")}${fact("网页主项 DNS", f.Resolution)}${fact("独立 DNS 对照", f.Control)}${fact("HTTP(S) 已尝试", f.Web)}
+      ${f.Transport ? `<p class="probeEvidence">${esc(f.Transport)}</p>` : ""}
       ${items?.length ? `<details data-proof="${key}-${x.At}"><summary>查看 ${items.length} 项检测结果</summary>${details(sample[key])}</details>` : ""}</article>`;
     };
     return `<div class="healthStamp">最近一次手动体检 · ${fmt(x.At)}　${Date.now() / 1000 - x.At > 900 ? "历史结果，请重新检测以确认当前状态" : ""}</div>
       <div class="examGrid">${card("WiFi", "Wi-Fi")}${card("USB", "备用线路")}</div>
-      <article><h2>体检时的网络环境</h2>${t ? `<div class="healthMetrics">${metric("默认出口", t.Before)}${metric("VPN", t.VPN ? "已连接" : "未检出")}${metric("本机代理", t.Proxy ? "已启用" : "未检出")}${metric("自动切换", t.Auto ? "开启" : "关闭")}</div><p>${esc(t.Guard || "本轮未发现网络保护条件。")}</p>` : "<p>旧记录未保存网络环境。</p>"}<small>探测直连网卡。DNS 包含请求前的域名解析，网关不响应 Ping 也可能是设备策略。未检测项不参与推断。</small></article>`;
+      <article><h2>体检时的网络环境</h2>${t ? `<div class="healthMetrics">${metric("默认出口", t.Before)}${metric("VPN", t.VPN ? "已连接" : "未检出")}${metric("本机代理", t.Proxy ? "已启用" : "未检出")}${metric("自动切换", t.Auto ? "开启" : "关闭")}</div><p>${esc(t.Guard || "本轮未发现网络保护条件。")}</p>` : "<p>旧记录未保存网络环境。</p>"}<small>仅测网卡 IPv4 直连，${t?.Proxy ? "本机代理已开启，应用体验可能不同" : "不代表应用实际体验"}。解析失败不计入已尝试的网页请求。独立 DNS 对照和网关 Ping 仅供诊断。</small></article>`;
   }
   const pathNames = {
     probe: "检测",

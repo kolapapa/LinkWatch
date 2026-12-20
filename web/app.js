@@ -114,7 +114,11 @@ function details(c) {
         const protocol = x.Protocol || "HTTPS";
         const status =
           x.Problem || `${x.Code ? "HTTP " + x.Code + " / " : ""}${x.MS} ms`;
-        const extra = protocol !== "DNS" && x.DNS ? ` · DNS ${x.DNS} ms` : "";
+        const extra =
+          (protocol !== "DNS" && x.DNS ? ` · DNS ${x.DNS} ms` : "") +
+          (x.Resolver > 1 ? ` · 已试 ${x.Resolver} 个解析器` : "") +
+          (x.AddressTry > 1 ? " · 已试第二地址" : "") +
+          (x.TLSProof ? " · 近期地址 TLS 复核通过" : "");
         const legacy = !x.Protocol
           ? x.Ping
             ? " · Ping " + x.Ping + " ms"

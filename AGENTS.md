@@ -27,7 +27,7 @@ go test -tags mygo_updates -race -count=1 ./...
 | 服务监控、双线对比与连续异常提醒 | `services.go`、`web/services.js`、`web/services.css`。看 `services_test.go`、`ui_test.go` |
 | 故障回放与网络周报 | `insights.go`、`web/insights.js`、`web/insights.css`、`web/health.js`。看 `insights_test.go`、`ui_test.go` |
 | 健康中心、体检、事件、脱敏导出与 90 天日历 | `health.go`、`health_export.go`、`calendar.go`、`web/health.js`、`web/health.css`。看 `health_test.go`、`ui_test.go` |
-| 目标校验、接口绑定、单轮结果 | `targets.go`、`probe_darwin.go`、`web/targets.js`。看 `targets_test.go` |
+| 目标校验、接口绑定、单轮结果 | `targets.go`、`probe_darwin.go`、`evidence.go`、`web/targets.js`。看 `targets_test.go`、`evidence_test.go` |
 | 历史回测与轮次预设 | `backtest.go`、`web/policy.js`、`web/backtest.css`。看 `backtest_test.go`、`ui_test.go` |
 | 轮次、接管与恢复条件、模拟推演 | `rules.go`、`web/policy.js`。看 `rules_test.go`、`scenarios_test.go` |
 | 备用选择、VPN 和代理保护、系统改序与回滚 | `network_darwin.go`、`policy.go`。看 `backup_test.go`、`vpn_test.go`、`engine_test.go` |
@@ -46,6 +46,7 @@ go test -tags mygo_updates -race -count=1 ./...
 - 健康中心复用手动检测。故障复盘和日历只统计定时巡检，长期统计只存小时计数。脱敏报告从固定分类生成，不能直接拼接目标、设备名、错误或原始备注。`LINKWATCH_THEME_DIR` 指向已创建的目录时，UI 测试会保存三种主题的截图，事件与日历包含内存模拟样本。
 - 历史回测仅读取近 7 天定时记录，复用 `Rules.decide` 和 `switchHistory`。缺失的备用验证不能补成成功，不发探测，不写配置或历史。预设仅修改草稿，生效仍经 `saveRules`。
 - 巡检和推演共用 `Rules.decide`。改判断时更新 `TestPreviewMatchesScheduledRounds`。改 `verdict.Path` 或 `Move` 时同步检查 `web/policy.js` 的节点、连线和说明文字。
+- `engine.refs` 由 `engine.op` 保护。只在同一网卡配置和同一 HTTPS 主目标下复核 15 分钟内的已验证地址。地址只存内存，重新握手成功仅阻止将 DNS 失败当作整线故障，不能补成功票或触发恢复。回测需保留 `TLSProof`，诊断 DNS 不参与投票。
 - 探测绑定网卡和 IPv4 源地址。绑定失败不能回退到系统默认出口。仅诊断项不投票，停用项不发请求。接管前需全测验证备用线路，不能用界面缓存的上轮结果替代。
 - `engine.op` 串行化巡检、配置写入和恢复，`mu` 保护界面快照。通过 `state()` 读取、`publish()` 发布。快照是浅拷贝，更新共享 map 或切片时先复制，参考 `withEntry`。
 - 策略草稿与生效配置分开。保留 `saveRules` 对旧版本草稿、自动模式确认和接管状态的检查。新增设置时同时验证首次启动和旧 `settings.json` 缺字段的行为，例如 `AllowSplitVPN` 的默认值不同。

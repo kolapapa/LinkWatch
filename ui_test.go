@@ -152,7 +152,7 @@ func TestMain(m *testing.M) {
 				data, err := window.CapturePage()
 				return err == nil && os.WriteFile(filepath.Join(dir, name+".png"), data, 0600) == nil
 			}
-			seedHealthHistory(e)
+			eventButton := fmt.Sprintf(`document.querySelector('[data-event="%d"]')`, seedHealthHistory(e))
 			eval(`rows=[];refresh()`)
 			if !wait(`rows.some(r=>r.Action==='切至备用线路')`) {
 				return
@@ -204,10 +204,14 @@ func TestMain(m *testing.M) {
 					eval(`$('svcCancel').click()`)
 				}
 				eval(`document.querySelector('nav [data-tab=health]').click();document.querySelector('[data-health=exam]').click()`)
-				if !wait(`all('.healthCard').length===2 && !$('exportHealth').disabled && $('check').innerText.includes('体检')`) || !screenshot(w, themes[id]+"-exam") {
+				if !wait(`all('.healthCard').length===2 && $('healthContent').innerText.includes('独立 DNS 对照') && $('healthContent').innerText.includes('HTTP(S) 已尝试') && !$('exportHealth').disabled && $('check').innerText.includes('体检')`) || !screenshot(w, themes[id]+"-exam") {
 					return
 				}
 				eval(`document.querySelector('[data-health=events]').click()`)
+				if !wait(`!!` + eventButton) {
+					return
+				}
+				eval(eventButton + `.click()`)
 				if !wait(`all('.timeline li').length>=4 && $('healthContent').innerText.includes('已恢复') && !!$('roundSlider')`) {
 					return
 				}

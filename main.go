@@ -107,6 +107,7 @@ func (d *Desk) Clear() error {
 	if err := e.clearUsage(); err != nil {
 		return err
 	}
+	clear(e.refs)
 	e.resetServices()
 	e.publish(e.state())
 	return nil

@@ -9,9 +9,12 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/http/httptrace"
 	"net/netip"
+	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -35,6 +38,10 @@ type result struct {
 	Problem             string
 	Unsafe              bool
 	Aux                 bool `json:",omitempty"`
+	Resolver            int  `json:",omitempty"`
+	AddressTry          int  `json:",omitempty"`
+	TLSProof            bool `json:",omitempty"`
+	verifiedIP          string
 }
 type check struct {
 	State       string
@@ -80,7 +87,7 @@ func (p Rules) classifyRound(results []result) string {
 		return unknown
 	}
 	for _, r := range results {
-		if r.Unsafe {
+		if r.Unsafe || r.TLSProof {
 			return unknown
 		}
 	}
@@ -134,52 +141,61 @@ func bound(ctx context.Context, l link, proto, addr string) (net.Conn, error) {
 	}
 	return conn, err
 }
-func lookup(ctx context.Context, l link, server, host string) (string, error) {
+func lookupOne(ctx context.Context, l link, server, host string) ([]string, error) {
 	if net.ParseIP(server).To4() == nil {
-		return "", errBind
+		return nil, errBind
 	}
 	var id [2]byte
 	rand.Read(id[:])
 	name, err := dnsmessage.NewName(host + ".")
 	if err != nil {
-		return "", errBind
+		return nil, errBind
 	}
 	q := dnsmessage.Question{Name: name, Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET}
 	m := dnsmessage.Message{Header: dnsmessage.Header{ID: binary.BigEndian.Uint16(id[:]), RecursionDesired: true}, Questions: []dnsmessage.Question{q}}
 	buf, err := m.Pack()
 	if err != nil {
-		return "", errBind
+		return nil, errBind
 	}
 	c, err := bound(ctx, l, "udp4", server+":53")
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	defer c.Close()
 	if _, err = c.Write(buf); err != nil {
-		return "", err
+		return nil, err
 	}
 	data := make([]byte, 4096)
 	n, err := c.Read(data)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	var answer dnsmessage.Message
 	if answer.Unpack(data[:n]) != nil || answer.ID != m.ID || !answer.Response || len(answer.Questions) != 1 || answer.Questions[0] != q {
-		return "", errBind
+		return nil, errBind
 	}
-	if answer.RCode != dnsmessage.RCodeSuccess {
-		return "", errors.New("DNS 响应异常")
+	if answer.RCode == dnsmessage.RCodeNameError {
+		return nil, errNoAddress
 	}
+	if answer.RCode != dnsmessage.RCodeSuccess || answer.Truncated {
+		return nil, errors.New("DNS 响应异常")
+	}
+	var ips []string
 	for _, a := range answer.Answers {
 		if body, ok := a.Body.(*dnsmessage.AResource); ok {
 			ip := netip.AddrFrom4(body.A)
 			if !unicast(ip) {
-				return "", errBind
+				return nil, errBind
 			}
-			return ip.String(), nil
+			if !slices.Contains(ips, ip.String()) {
+				ips = append(ips, ip.String())
+			}
 		}
 	}
-	return "", errors.New("无 A 记录")
+	if len(ips) == 0 {
+		return nil, errNoAddress
+	}
+	return ips, nil
 }
 func elapsed(t time.Time) int { return max(1, int(time.Since(t).Milliseconds())) }
 func request(ctx context.Context, l link, t Target) result {
@@ -187,6 +203,7 @@ func request(ctx context.Context, l link, t Target) result {
 	start := time.Now()
 	host, _, _ := strings.Cut(t.Address, "/")
 	ip := host
+	ips := []string{host}
 	server := l.DNS
 	if t.Protocol == "DNS" && t.Server != "" {
 		server = t.Server
@@ -197,15 +214,20 @@ func request(ctx context.Context, l link, t Target) result {
 		r.Site = "当前网关"
 	} else if !publicIP(host) {
 		var err error
-		ip, err = lookup(ctx, l, server, host)
+		ips, r.Resolver, err = resolveScoped(ctx, l, server, host, lookupOne)
 		if err != nil {
 			r.Problem = "DNS 失败"
+			if errors.Is(err, errNoAddress) {
+				r.Unsafe = true
+				r.Problem = "DNS 无地址"
+			}
 			if errors.Is(err, errBind) {
 				r.Unsafe = true
 				r.Problem = "DNS 未就绪或地址异常"
 			}
 			return r
 		}
+		ip = ips[0]
 		r.DNS = elapsed(start)
 	}
 	switch t.Protocol {
@@ -224,12 +246,15 @@ func request(ctx context.Context, l link, t Target) result {
 		}
 		return r
 	}
+	return tryWeb(ctx, ips, func(part context.Context, ip string) result { return webRequest(part, l, t, r, host, ip, start) })
+}
+func webRequest(ctx context.Context, l link, t Target, r result, host, ip string, start time.Time) result {
 	port := ":443"
 	if t.Protocol == "HTTP" {
 		port = ":80"
 	}
 	// Dial the scoped DNS result without replacing the Host header or TLS name.
-	tr := &http.Transport{DisableKeepAlives: true, MaxResponseHeaderBytes: 65536, DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) { return bound(ctx, l, "tcp4", ip+port) }}
+	tr := &http.Transport{DisableKeepAlives: true, MaxResponseHeaderBytes: 65536, DialContext: func(_ context.Context, _, _ string) (net.Conn, error) { return bound(ctx, l, "tcp4", ip+port) }}
 	req, err := http.NewRequestWithContext(ctx, http.MethodHead, strings.ToLower(t.Protocol)+"://"+t.Address, nil)
 	if err != nil {
 		r.Unsafe = true
@@ -237,6 +262,9 @@ func request(ctx context.Context, l link, t Target) result {
 		return r
 	}
 	req.Header.Set("User-Agent", "LinkWatch/0.3 (macOS; connectivity check)")
+	var phase atomic.Int32
+	trace := &httptrace.ClientTrace{TLSHandshakeStart: func() { phase.Store(1) }, GotConn: func(httptrace.GotConnInfo) { phase.Store(2) }}
+	req = req.WithContext(httptrace.WithClientTrace(req.Context(), trace))
 	resp, err := tr.RoundTrip(req)
 	if err != nil {
 		var cert *tls.CertificateVerificationError
@@ -248,7 +276,7 @@ func request(ctx context.Context, l link, t Target) result {
 			r.Unsafe = true
 			r.Problem = "证书异常"
 		default:
-			r.Problem = t.Protocol + " 不可达"
+			r.Problem = [...]string{"TCP 连接失败", "TLS 握手失败", "HTTP 响应失败"}[phase.Load()]
 		}
 		return r
 	}
@@ -266,6 +294,9 @@ func request(ctx context.Context, l link, t Target) result {
 		}
 	default:
 		r.Problem = fmt.Sprintf("HTTP %d", r.Code)
+	}
+	if resp.TLS != nil && !r.Unsafe && r.Problem == "" {
+		r.verifiedIP = ip
 	}
 	return r
 }

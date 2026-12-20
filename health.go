@@ -30,6 +30,7 @@ func lineRole(n network) string {
 
 type finding struct {
 	Title, Advice, Gateway, DNS, Web string
+	Resolution, Control, Transport   string
 	Passed, Tested, Latency          int
 }
 
@@ -45,8 +46,44 @@ func diagnose(c check) finding {
 	primary := primaryResults(c.Results)
 	f := finding{Tested: len(primary), Passed: successes(primary), Latency: c.latency(), Gateway: "未检测"}
 	var dnsOK, dnsTotal, webOK, webTotal int
+	var mainOK, mainDNS, controlOK, controlDNS, fallback, alt, blocked, tcpFail, tlsFail, replyFail, denied int
+	var proof bool
 	var portal, cert, unsafe bool
 	for _, r := range c.Results {
+		if !r.Aux {
+			proof = proof || r.TLSProof
+			if r.Resolver > 1 && r.DNS > 0 {
+				fallback++
+			}
+			if r.AddressTry > 1 && r.Problem == "" {
+				alt++
+			}
+			if r.Code == 403 {
+				denied++
+			}
+			switch r.Problem {
+			case "TCP 连接失败":
+				tcpFail++
+			case "TLS 握手失败":
+				tlsFail++
+			case "HTTP 响应失败":
+				replyFail++
+			}
+			if r.Protocol == "HTTP" || r.Protocol == "HTTPS" {
+				if strings.HasPrefix(r.Problem, "DNS ") {
+					blocked++
+					mainDNS++
+				} else if r.DNS > 0 {
+					mainDNS++
+					mainOK++
+				}
+			}
+		} else if r.Protocol == "DNS" && strings.Contains(r.Site, " @ ") {
+			controlDNS++
+			if r.Problem == "" {
+				controlOK++
+			}
+		}
 		if r.Protocol == "ICMP" && r.Site == "当前网关" {
 			f.Gateway = "未响应"
 			if r.Unsafe {
@@ -61,7 +98,7 @@ func diagnose(c check) finding {
 				dnsOK++
 			}
 		}
-		if r.Protocol == "HTTP" || r.Protocol == "HTTPS" {
+		if (r.Protocol == "HTTP" || r.Protocol == "HTTPS") && !strings.HasPrefix(r.Problem, "DNS ") {
 			webTotal++
 			if r.Problem == "" {
 				webOK++
@@ -72,6 +109,20 @@ func diagnose(c check) finding {
 		unsafe = unsafe || r.Unsafe && !r.Aux
 	}
 	f.DNS, f.Web = tested(dnsOK, dnsTotal), tested(webOK, webTotal)
+	f.Resolution = tested(mainOK, mainDNS)
+	f.Control = tested(controlOK, controlDNS)
+	f.Transport = ""
+	for _, part := range []struct {
+		n    int
+		name string
+	}{{blocked, "未发网页请求"}, {tcpFail, "TCP 失败"}, {tlsFail, "TLS 失败"}, {replyFail, "响应失败"}, {denied, "403 受限"}, {fallback, "次选 DNS 成功"}, {alt, "第二地址成功"}} {
+		if part.n > 0 {
+			if f.Transport != "" {
+				f.Transport += " · "
+			}
+			f.Transport += fmt.Sprintf("%s %d 项", part.name, part.n)
+		}
+	}
 	switch {
 	case c.State == absent:
 		f.Title, f.Advice = "线路未就绪", "检查设备连接与 IPv4 地址分配。"
@@ -83,6 +134,12 @@ func diagnose(c check) finding {
 		f.Title, f.Advice = "证书验证异常", "核对系统时间和证书，避免跳过验证。"
 	case unsafe:
 		f.Title, f.Advice = "检测条件异常", "检查网卡绑定、DNS 地址和检测目标，本轮结果不确定。"
+	case proof:
+		f.Title, f.Advice = "解析异常，TLS 仍可达", "近期地址通过了同网卡证书复核。检查该线路 DNS，复核不计为恢复。"
+	case webDNSFailure(primary) && controlOK > 0:
+		f.Title, f.Advice = "网卡 DNS 失败，对照可解析", "网页请求尚未发出。检查该网卡的 DNS 设置，对照解析成功不能证明网页可用。"
+	case webDNSFailure(primary):
+		f.Title, f.Advice = "域名解析未成功", "主检测均停在 DNS，尚未验证网页。检查网卡解析器和上游连接。"
 	case dnsTotal > 0 && dnsOK == 0:
 		f.Title, f.Advice = "域名解析未成功", "核对网卡 DNS 与网关。上游中断也会导致解析失败。"
 	case webTotal > 0 && webOK == 0 && dnsOK > 0:
@@ -95,6 +152,10 @@ func diagnose(c check) finding {
 		f.Title, f.Advice = "本轮无法确认", "检查各目标的错误详情后重新体检。"
 	case f.Passed < f.Tested || c.State == partial:
 		f.Title, f.Advice = "部分目标异常", "用另一条线路对比失败目标，排查站点或路径问题。"
+	case fallback+alt > 0:
+		f.Title, f.Advice = "重试后可达", "部分首选解析器或站点地址未成功，已在同一网卡内重试。"
+	case denied > 0:
+		f.Title, f.Advice = "可达，服务访问受限", "403 表示服务器已应答，不保证实际业务可用。"
 	case dnsOK < dnsTotal || webOK < webTotal:
 		f.Title, f.Advice = "辅助检测有异常", "主检测通过，请查看未通过的诊断项。"
 	default:
