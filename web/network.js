@@ -70,6 +70,7 @@ const networkView = (() => {
     view = "map",
     peerID = "",
     regionCode = "",
+    worldZoom = 1,
     pending = false,
     filter = "all",
     limit = 20,
@@ -132,12 +133,13 @@ const networkView = (() => {
     } else if (view === "regions") {
       html =
         (regions.length
-          ? constellation.relayView(
+          ? relayWorld.render(
               [...regions].sort(sort("region", "Code")),
               regionCode,
               panel.Home,
               tests,
               star,
+              worldZoom,
             )
           : "") +
         "<h2>DERP 中继节点</h2><p>从客户端地图读取。TCP 探测不代表设备已连通。双线对比绑定两个出口，会使用少量备用流量。</p>";
@@ -146,7 +148,7 @@ const networkView = (() => {
           .sort(sort("region", "Code"))
           .map(
             (r) =>
-              `<div class="tsRow">${star("region", r.Code)}<div><b>${esc(r.Name || r.Code)} · ${esc(r.Code)}</b><small>${esc(r.Source)} · ${r.Nodes.length} 个地址${r.Code === panel.Home ? " · 首选" : ""}</small></div><div>${esc(tests.get(r.Code) || "未检测")}</div><div class="tsActions"><button class="text" data-test="${esc(r.Code)}">检测</button><button class="outline" data-compare="${esc(r.Code)}">双线对比</button></div></div>`,
+              `<div class="tsRow">${star("region", r.Code)}<div><button class="regionName" data-region="${esc(r.Code)}">${esc(relayWorld.locate(r).name)} · ${esc(r.Code)}</button><small>${esc(r.Source)} · ${r.Nodes.length} 个地址${r.Code === panel.Home ? " · 首选" : ""}</small></div><div>${esc(tests.get(r.Code) || "未检测")}</div><div class="tsActions"><button class="text" data-test="${esc(r.Code)}">检测</button><button class="outline" data-compare="${esc(r.Code)}">双线对比</button></div></div>`,
           )
           .join("") || empty(panel.MapError || "没有可用的中继地图");
     } else {
@@ -226,10 +228,26 @@ const networkView = (() => {
     const b = e.target.closest("button");
     if (!b || b.disabled) return;
     const d = b.dataset;
+    if (d.worldZoom) {
+      worldZoom = Number(d.worldZoom);
+      draw();
+      return;
+    }
     if (d.peer || d.region) {
       if (d.peer) peerID = d.peer;
-      else regionCode = d.region;
+      else {
+        regionCode = d.region;
+        if (
+          !relayWorld.locate(panel.Regions.find((r) => r.Code === regionCode))
+            .known
+        )
+          worldZoom = 1;
+      }
       draw();
+      if (d.region && !b.classList.contains("mapPin"))
+        document
+          .querySelector(".worldPanel")
+          .scrollIntoView({ block: "start" });
       return;
     }
     if (d.view) {

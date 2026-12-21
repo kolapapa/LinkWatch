@@ -26,8 +26,9 @@ func tunnelCLI() string {
 }
 
 type region struct {
-	Code, Name, Source string
-	Nodes              []string
+	Latitude, Longitude *float64
+	Code, Name, Source  string
+	Nodes               []string
 }
 type pingSample struct {
 	At   int64
@@ -77,6 +78,7 @@ func parseRegions(data []byte) ([]region, error) {
 	var m struct {
 		Regions map[string]struct {
 			RegionCode, RegionName string
+			Latitude, Longitude    *float64
 			Nodes                  []struct {
 				HostName, IPv4 string
 				DERPPort       int
@@ -93,6 +95,12 @@ func parseRegions(data []byte) ([]region, error) {
 			continue
 		}
 		a := region{Code: r.RegionCode, Name: r.RegionName, Source: "官方域名"}
+		if r.Latitude != nil && r.Longitude != nil {
+			lat, lon := *r.Latitude, *r.Longitude
+			if lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180 && (lat != 0 || lon != 0) {
+				a.Latitude, a.Longitude = r.Latitude, r.Longitude
+			}
+		}
 		for _, n := range r.Nodes {
 			if n.STUNOnly || n.DERPPort < 0 || n.DERPPort > 65535 {
 				continue

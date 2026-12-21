@@ -70,7 +70,6 @@
 .skyCount,
 .skyNode,
 .skyDelay,
-.skyRegion,
 .skyKey {
   position: absolute;
   font-size: clamp(11px, 1.94cqw, 16px);
@@ -107,7 +106,6 @@
 }
 .skyNode span,
 .skyDelay,
-.skyRegion,
 .skyKey {
   background: var(--glass);
   border-radius: 20px;
@@ -124,16 +122,14 @@
   left: 50%;
   transform: translateX(-50%);
 }
-.skyDelay,
-.skyRegion {
+.skyDelay {
   transform: translate(-50%, -50%);
 }
 .skyDelay {
   font-size: clamp(10px, 1.8cqw, 15px);
   pointer-events: none;
 }
-.skyNode.chosen span,
-.skyRegion.chosen {
+.skyNode.chosen span {
   background: var(--accent);
   color: var(--bg);
 }
@@ -338,21 +334,96 @@
   width: 84%;
   margin: 8px auto 20px;
 }
-.skyWorld {
-  width: 55%;
-  aspect-ratio: 1;
-  align-self: center;
-  height: auto;
+.skySurface {
+  --fiberStart: #39e8c4;
+  --fiberCore: #b4ff74;
+  --fiberEnd: #47ffc4;
+  --idle: #a7c7dc;
+  --sheath: #146d62;
+  background: radial-gradient(
+    ellipse at 55% 40%,
+    #113e49,
+    #071f2b 59%,
+    #04131d
+  );
 }
-.skyGrid + .tsRow {
-  margin-top: 16px;
+[data-theme="sea"] .skySurface {
+  --fiberStart: #087398;
+  --fiberCore: #00b7a2;
+  --fiberEnd: #007a67;
+  --idle: #47637a;
+  --sheath: white;
+  background: radial-gradient(
+    ellipse at 46% 46%,
+    #faffff 5%,
+    #d6f3f2 48%,
+    #acd6de 100%
+  );
+}
+[data-theme="apricot"] .skySurface {
+  --fiberStart: #ba420a;
+  --fiberCore: #ff9b16;
+  --fiberEnd: #cf561b;
+  --idle: #596279;
+  --sheath: #fff9e9;
+  background: linear-gradient(
+    150deg,
+    #fff7e9,
+    #ffdab1 42%,
+    #fff2de 68%,
+    #ffc6ab
+  );
+}
+.skyDelay.direct {
+  color: var(--path);
+}
+.skyDelay.relay {
+  color: var(--via);
+}
+.skyDelay.idle,
+.skyDelay.offline,
+.skyKey .idle {
+  color: var(--idle);
+}
+.skyWire {
+  fill: none;
+  stroke: url(#lwFiber);
+  stroke-width: 3.4;
+  stroke-linecap: round;
+}
+.skyWire.relay {
+  stroke: var(--via);
+  stroke-dasharray: 7 7;
+}
+.skyWire .bloom {
+  stroke-width: 10;
+  filter: blur(3px);
+  opacity: 0.34;
+}
+.skyWire .sheath {
+  stroke: var(--sheath);
+  stroke-width: 5.6;
+  opacity: 0.86;
+}
+.skyWire.idle {
+  stroke: var(--idle);
+  stroke-width: 2;
+  stroke-dasharray: 1 6;
+  animation: sky-pulse 3s ease-in-out infinite alternate;
+}
+@keyframes sky-pulse {
+  to {
+    opacity: 0.54;
+  }
 }
 .skyArt .moving {
   animation: sky-flow 4s linear infinite;
+  stroke: white;
+  stroke-width: 2.6;
   stroke-dasharray: 2 60;
-  stroke-linecap: round;
 }
-#tunnel.sleeping .moving {
+#tunnel.sleeping .moving,
+#tunnel.sleeping .skyWire.idle {
   animation-play-state: paused;
 }
 @keyframes sky-flow {
@@ -361,6 +432,9 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .skyWire.idle {
+    animation: none;
+  }
   .skyArt .moving {
     display: none;
   }
@@ -437,11 +511,5 @@
   .skyTiles.catalog {
     max-height: 350px;
     grid-template-columns: repeat(3, 1fr);
-  }
-  .skySide:has(.skyWorld) {
-    display: flex;
-  }
-  .skyWorld {
-    width: 120px;
   }
 }

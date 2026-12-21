@@ -43,7 +43,16 @@ func TestMain(m *testing.M) {
 	if err != nil {
 		panic(err)
 	}
-	e.tunnelPreview = &tunnelPanel{At: time.Now().Unix(), State: "Running", Home: "bj", Devices: []tunnelDevice{{ID: "d1", Name: "工作站", OS: "macOS", IP: "100.64.0.8", Online: true, Active: true, Path: "直连"}, {ID: "d2", Name: "随身手机", OS: "Android", IP: "100.64.0.9", Online: true, Active: true, Path: "中继 bj"}, {ID: "d3", Name: "家用服务器", OS: "Linux", IP: "100.64.0.11", Path: "离线"}}, Regions: []region{{Name: "Beijing", Code: "bj", Source: "自定义地址", Nodes: []string{"example.org:8443"}}, {Name: "Hong Kong", Code: "hkg", Source: "官方域名", Nodes: []string{"example.org:443"}}}}
+	e.tunnelPreview = &tunnelPanel{At: time.Now().Unix(), State: "Running", Home: "bj", Devices: []tunnelDevice{{ID: "d1", Name: "工作站", OS: "macOS", IP: "100.64.0.8", Online: true, Active: true, Path: "直连"}, {ID: "d2", Name: "随身手机", OS: "Android", IP: "100.64.0.9", Online: true, Active: true, Path: "中继 bj"}, {ID: "d3", Name: "家用服务器", OS: "Linux", IP: "100.64.0.11", Online: true, Path: "待检测"}, {ID: "d4", Name: "离线设备", OS: "Linux", IP: "100.64.0.13", Path: "离线"}}, Regions: []region{{Name: "Beijing", Code: "bj", Source: "自定义地址", Nodes: []string{"example.org:8443"}}, {Name: "Hong Kong", Code: "hkg", Source: "官方域名", Nodes: []string{"example.org:443"}}}}
+	for _, city := range []struct {
+		code, name string
+		lat, lon   float64
+	}{
+		{"nyc", "New York City", 40.71, -74.01}, {"sea", "Seattle", 47.61, -122.33}, {"sao", "São Paulo", -23.55, -46.63}, {"ord", "Chicago", 41.88, -87.63}, {"den", "Denver", 39.74, -104.98}, {"ams", "Amsterdam", 52.37, 4.89}, {"jnb", "Johannesburg", -26.2, 28.05}, {"mia", "Miami", 25.78, -80.21}, {"lax", "Los Angeles", 34.05, -118.25}, {"par", "Paris", 48.86, 2.35}, {"mad", "Madrid", 40.42, -3.7}, {"sfo", "San Francisco", 37.77, -122.42}, {"tor", "Toronto", 43.74, -79.37}, {"waw", "Warsaw", 52.23, 21.01}, {"dbi", "Dubai", 25.26, 55.29}, {"nai", "Nairobi", -1.28, 36.82}, {"nue", "Nuremberg", 49.45, 11.08}, {"iad", "Ashburn", 39.03, -77.47}, {"hel", "Helsinki", 60.17, 24.94}, {"sin", "Singapore", 1.35, 103.82}, {"fra", "Frankfurt", 50.11, 8.68}, {"syd", "Sydney", -33.87, 151.21}, {"bom", "Mumbai", 19.08, 72.88}, {"tok", "Tokyo", 35.68, 139.65}, {"lhr", "London", 51.51, -.13}, {"dfw", "Dallas", 32.78, -96.8},
+	} {
+		e.tunnelPreview.Regions = append(e.tunnelPreview.Regions, region{Code: city.code, Name: city.name, Latitude: &city.lat, Longitude: &city.lon, Nodes: []string{"example.org:443"}})
+	}
+	e.tunnelPreview.Regions = append(e.tunnelPreview.Regions, region{Code: "lab", Name: "Lab", Nodes: []string{"example.org:8443"}})
 	for i := range 60 {
 		e.tunnelPreview.Devices[0].Samples = append(e.tunnelPreview.Devices[0].Samples, pingSample{At: time.Now().Unix() - int64(59-i)*300, US: int64(10000 + i*1737%6300 + 22000/(1+(i-34)*(i-34))), Path: "直连"})
 	}
@@ -209,18 +218,26 @@ func TestMain(m *testing.M) {
 				}
 				eval(`document.querySelector('nav [data-tab=tunnel]').click()`)
 				eval(`document.querySelector('[data-view=map]').click()`)
-				if !wait(`all('#tsBody .skyTile').length===3 && !!document.querySelector('.skyChart') && $('tunnel').scrollWidth<=$('tunnel').clientWidth+1`) || !screenshot(w, themes[id]+"-map") {
+				if !wait(`all('#tsBody .skyTile').length===3 && all('.skyWire.direct').length===1 && all('.skyWire.relay').length===1 && all('.skyWire.idle').length===1 && all('.skyWire .moving').length===2 && !!document.querySelector('.skyChart') && $('tunnel').scrollWidth<=$('tunnel').clientWidth+1`) || !screenshot(w, themes[id]+"-map") {
 					return
 				}
 				eval(`document.querySelector('[data-view=devices]').click();document.querySelector('.skyTile[data-peer=d2]').click()`)
-				if !wait(`document.querySelector('.skySide').innerText.includes('随身手机') && all('.catalog .skyTile').length===3 && $('tunnel').scrollWidth<=$('tunnel').clientWidth+1`) || !screenshot(w, themes[id]+"-devices") {
+				if !wait(`document.querySelector('.skySide').innerText.includes('随身手机') && all('.catalog .skyTile').length===4 && $('tunnel').scrollWidth<=$('tunnel').clientWidth+1`) || !screenshot(w, themes[id]+"-devices") {
+					return
+				}
+				eval(`document.querySelector('.skyTile[data-peer=d4]').click();document.querySelector('[data-view=map]').click()`)
+				if !wait(`all('.skyWire').length===2 && !!document.querySelector('.skyDelay.offline') && !document.querySelector('.skyWire.idle')`) {
 					return
 				}
 				eval(`document.querySelector('[data-view=regions]').click()`)
-				if !wait(`all('.tsActions [data-compare]').length===2 && !!document.querySelector('.skyRegion')`) || !screenshot(w, themes[id]+"-regions") {
+				if !wait(`all('.tsActions [data-compare]').length===29 && all('.mapPin').length===28 && !!document.querySelector('.mapPin.home.estimated') && !!document.querySelector('.unmapped [data-region=lab]')`) || !screenshot(w, themes[id]+"-regions") {
 					return
 				}
-				eval(`document.querySelector('[data-view=diagnostics]').click()`)
+				eval(`document.querySelector('.mapPin[data-region=fra]').click();document.querySelector('[data-world-zoom="8"]').click()`)
+				if !wait(`all('.mapPin').length<28 && $('tsBody').innerText.includes('法兰克福') && document.querySelector('.placeDetail').innerText.includes('客户端坐标')`) || !screenshot(w, themes[id]+"-europe") {
+					return
+				}
+				eval(`document.querySelector('[data-world-zoom="1"]').click();document.querySelector('.mapPin[data-region=bj]').click();document.querySelector('[data-view=diagnostics]').click()`)
 				if !wait(`!!document.querySelector('[data-netcheck]')`) {
 					return
 				}

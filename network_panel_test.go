@@ -98,6 +98,20 @@ func TestPinSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+func TestRegionCoordinates(t *testing.T) {
+	regions, err := parseRegions([]byte(`{"Regions":{"1":{"RegionCode":"a","Latitude":0,"Longitude":21.1,"Nodes":[{"HostName":"example.org"}]},"2":{"RegionCode":"b","Latitude":91,"Longitude":11,"Nodes":[{"HostName":"example.org"}]},"3":{"RegionCode":"c","Latitude":0,"Longitude":0,"Nodes":[{"HostName":"example.org"}]},"4":{"RegionCode":"d","Nodes":[{"HostName":"example.org"}]}}}`))
+	if err != nil || len(regions) != 4 {
+		t.Fatal(regions, err)
+	}
+	if regions[0].Latitude == nil || *regions[0].Latitude != 0 || regions[0].Longitude == nil || *regions[0].Longitude != 21.1 {
+		t.Fatal(regions[0])
+	}
+	for _, r := range regions[1:] {
+		if r.Latitude != nil || r.Longitude != nil {
+			t.Fatal(r)
+		}
+	}
+}
 func TestDERPMapAndPath(t *testing.T) {
 	nodes, err := parseRegions([]byte(`{"Regions":{"1000":{"RegionCode":"lab","Nodes":[{"HostName":"relay.example.com","DERPPort":8443}]},"1":{"RegionCode":"a","Nodes":[{"HostName":"example.tailscale.com"}]}}}`))
 	if err != nil || len(nodes) != 2 || nodes[0].Nodes[0] != "example.tailscale.com:443" || nodes[1].Nodes[0] != "relay.example.com:8443" {

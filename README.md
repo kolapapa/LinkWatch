@@ -31,7 +31,11 @@ LinkWatch 会复查默认出口的 HTTPS 访问。接管期间，菜单栏显示
 
 ![Tailscale 网络星图与延迟趋势](docs/images/tailscale.webp)
 
-[网络星图与设备详情](docs/guide.md#网络星图与设备详情) · [v0.17.1 更新日志](docs/releases/v0.17.1.md)
+打开 **Tailscale → 中继节点**，在离线世界地图上点选城市并放大。圆点使用客户端坐标，菱形标示城市参考点。选择区域不会更改首选中继。
+
+![全球 DERP 地图与首选区域，使用模拟节点](docs/images/derp-world.webp)
+
+[网络星图与设备详情](docs/guide.md#网络星图与设备详情) · [v0.17.2 更新日志](docs/releases/v0.17.2.md)
 
 ## 网站能打开，关键服务却连不上
 
