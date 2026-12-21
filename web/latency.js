@@ -25,3 +25,10 @@ function medianLatency(samples, key) {
     (times[Math.floor((n - 1) / 2)] + times[Math.floor(n / 2)]) / 2,
   );
 }
+
+function latencyBand(ms) {
+  if (ms > 500) return "severe";
+  if (ms > 200) return "slow";
+  if (ms > 100) return "elevated";
+  return "normal";
+}

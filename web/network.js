@@ -70,7 +70,8 @@ const networkView = (() => {
     view = "map",
     peerID = "",
     regionCode = "",
-    worldZoom = 1,
+    worldZoom = 0,
+    showAll = false,
     pending = false,
     filter = "all",
     limit = 20,
@@ -131,26 +132,19 @@ const networkView = (() => {
         html +=
           "<p>开启定时监测后仅检测收藏设备，最多 5 台。未收藏时抽查最近活跃的设备。</p>";
     } else if (view === "regions") {
-      html =
-        (regions.length
-          ? relayWorld.render(
-              [...regions].sort(sort("region", "Code")),
-              regionCode,
-              panel.Home,
-              tests,
-              star,
-              worldZoom,
-            )
-          : "") +
-        "<h2>DERP 中继节点</h2><p>从客户端地图读取。TCP 探测不代表设备已连通。双线对比绑定两个出口，会使用少量备用流量。</p>";
-      html +=
-        [...regions]
-          .sort(sort("region", "Code"))
-          .map(
-            (r) =>
-              `<div class="tsRow">${star("region", r.Code)}<div><button class="regionName" data-region="${esc(r.Code)}">${esc(relayWorld.locate(r).name)} · ${esc(r.Code)}</button><small>${esc(r.Source)} · ${r.Nodes.length} 个地址${r.Code === panel.Home ? " · 首选" : ""}</small></div><div>${esc(tests.get(r.Code) || "未检测")}</div><div class="tsActions"><button class="text" data-test="${esc(r.Code)}">检测</button><button class="outline" data-compare="${esc(r.Code)}">双线对比</button></div></div>`,
+      html = regions.length
+        ? relayWorld.render(
+            [...regions].sort(sort("region", "Code")),
+            regionCode,
+            panel.Home,
+            devices,
+            state.Config.PinnedRegions || [],
+            tests,
+            star,
+            showAll,
+            worldZoom,
           )
-          .join("") || empty(panel.MapError || "没有可用的中继地图");
+        : empty(panel.MapError || "没有可用的中继地图");
     } else {
       const keys = {
         UDP: "UDP",
@@ -188,6 +182,7 @@ const networkView = (() => {
     }
     const scroll = $("tsBody").querySelector(".catalog")?.scrollTop;
     $("tsBody").innerHTML = html;
+    relayWorld.mount();
     const dots = $("tsBody").querySelector(".skySurface canvas");
     if (dots) constellation.paintDots(dots);
     if (scroll && view === "devices" && $("tsBody").querySelector(".catalog"))
@@ -230,6 +225,13 @@ const networkView = (() => {
     const b = e.target.closest("button");
     if (!b || b.disabled) return;
     const d = b.dataset;
+    if (d.scope !== undefined) {
+      showAll = d.scope === "1";
+      worldZoom = 0;
+      regionCode = "";
+      draw();
+      return;
+    }
     if (d.worldZoom) {
       worldZoom = Number(d.worldZoom);
       draw();
@@ -237,14 +239,7 @@ const networkView = (() => {
     }
     if (d.peer || d.region) {
       if (d.peer) peerID = d.peer;
-      else {
-        regionCode = d.region;
-        if (
-          !relayWorld.locate(panel.Regions.find((r) => r.Code === regionCode))
-            .known
-        )
-          worldZoom = 1;
-      }
+      else regionCode = d.region;
       draw();
       if (d.region && !b.classList.contains("mapPin"))
         document
@@ -299,12 +294,10 @@ const networkView = (() => {
         const key = d.test || d.compare;
         const values = await call("ProbeRegion", key, !!d.compare);
         regionCode = key;
-        tests.set(
-          key,
-          d.compare
-            ? `Wi-Fi ${values[0]} / ${backupName()} ${values[1]}`
-            : `TCP ${values[0]}`,
-        );
+        tests.set(key, {
+          values,
+          labels: d.compare ? ["Wi-Fi", backupName()] : ["默认出口"],
+        });
       });
     if (d.rebind !== undefined)
       return act(async () => {

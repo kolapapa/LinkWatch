@@ -65,7 +65,8 @@ const constellation = (() => {
       for (let col = 4; col < 754; col += 8) {
         const x = col + (rand() - 0.5) * 1.6,
           y = row + (rand() - 0.5) * 1.6,
-          noise = 14 * Math.sin(x / 34 + y / 42) + 8 * Math.cos(y / 19 - x / 23),
+          noise =
+            14 * Math.sin(x / 34 + y / 42) + 8 * Math.cos(y / 19 - x / 23),
           edge = Math.min(x, 754 - x, y, 475 - y);
         let a = Math.min(1, (edge + noise) / 84);
         for (const [cx, cy, w] of nodes) {
@@ -126,9 +127,13 @@ const constellation = (() => {
   function timeText(us) {
     return us ? `${us < 1000 ? "<1" : Math.round(us / 1000)} ms` : "超时";
   }
+  function pingText(us) {
+    const ms = Math.round(us / 1000);
+    return `<span class="pingTime ${us ? latencyBand(ms) : "severe"}">${esc(timeText(us))}</span>`;
+  }
   function latest(p) {
     const rows = p.Samples || [];
-    return rows.length ? timeText(rows.at(-1).US) : "未采样";
+    return rows.length ? pingText(rows.at(-1).US) : "未采样";
   }
   function chart(p, small = false) {
     const rows = p.Samples || [],
@@ -179,7 +184,7 @@ const constellation = (() => {
     });
     const last = samples.at(-1),
       facts = [
-        ["中位数", median ? timeText(median) : "—"],
+        ["中位数", median ? pingText(median) : "—"],
         [
           "抖动",
           diffs.length
@@ -195,7 +200,7 @@ const constellation = (() => {
             : "—",
         ],
       ];
-    return `<div class="skySide"><div class="spread"><strong>${esc(p.Online ? p.Path : "离线")}</strong>${star("peer", p.ID)}</div><div class="identity">${art(p)}<div><h2>${esc(p.Name)}</h2><small>${esc(p.OS)} · ${p.Online ? "在线" : p.Seen ? "上次在线 " + when(p.Seen, true) : "离线"}</small></div></div><div class="spread"><button class="text" data-copy="${esc(p.IP)}" title="复制 IP">${esc(p.IP)} ⧉</button>${p.DNS ? `<button class="text" data-copy="${esc(p.DNS)}">复制域名</button>` : ""}</div><div class="chartHead spread"><b>${esc(latest(p))}</b><small>最近 ${samples.length} 次 Ping</small></div>${chart(p)}<small>${esc(pings.get(p.ID) || (last ? when(last.At, true) + " · " + last.Path : "仅统计本次运行的样本"))}</small><div class="facts" title="抖动为相邻成功样本延迟差的绝对值均值。超时率只统计明确超时或有响应的 Ping。">${facts.map(([k, v]) => `<div><small>${k}</small><b>${esc(v)}</b></div>`).join("")}</div><button class="primary" data-ping="${esc(p.ID)}" ${p.Online ? "" : "disabled"}>${icon("pulse")} Ping 测试</button></div>`;
+    return `<div class="skySide"><div class="spread"><strong>${esc(p.Online ? p.Path : "离线")}</strong>${star("peer", p.ID)}</div><div class="identity">${art(p)}<div><h2>${esc(p.Name)}</h2><small>${esc(p.OS)} · ${p.Online ? "在线" : p.Seen ? "上次在线 " + when(p.Seen, true) : "离线"}</small></div></div><div class="spread"><button class="text" data-copy="${esc(p.IP)}" title="复制 IP">${esc(p.IP)} ⧉</button>${p.DNS ? `<button class="text" data-copy="${esc(p.DNS)}">复制域名</button>` : ""}</div><div class="chartHead spread"><b>${latest(p)}</b><small>最近 ${samples.length} 次 Ping</small></div>${chart(p)}<small>${esc(pings.get(p.ID) || (last ? when(last.At, true) + " · " + last.Path : "仅统计本次运行的样本"))}</small><div class="facts" title="抖动为相邻成功样本延迟差的绝对值均值。超时率只统计明确超时或有响应的 Ping。">${facts.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join("")}</div><button class="primary" data-ping="${esc(p.ID)}" ${p.Online ? "" : "disabled"}>${icon("pulse")} Ping 测试</button></div>`;
   }
   function map(peers, total, online) {
     const nodes = [...peers.map((p, i) => [p, i]), [null, 3]];
@@ -209,7 +214,9 @@ const constellation = (() => {
             ${p ? art(p) : device("mac", "skyDevice")}
             <span>${p ? esc(p.Name) : "这台 Mac"}</span>${p ? delay(p) : ""}</button>`;
         })
-        .join("")}<div class="skyKey">━ 直连　<span>┄ 中继</span>　<span class="idle">┈ 待检测</span></div></div>`;
+        .join(
+          "",
+        )}<div class="skyKey">━ 直连　<span>┄ 中继</span>　<span class="idle">┈ 待检测</span></div></div>`;
   }
   function delay(p) {
     const kind = linkKind(p);
@@ -218,11 +225,18 @@ const constellation = (() => {
         ? "离线"
         : kind === "idle"
           ? "待检测"
-          : p.Path + (p.Samples?.length ? " · " + latest(p) : "");
-    return `<small class="skyDelay ${kind}">${esc(label)}</small>`;
+          : esc(p.Path) + (p.Samples?.length ? " · " + latest(p) : "");
+    return `<small class="skyDelay ${kind}">${label}</small>`;
   }
   function card(p, current, big) {
-    return `<button class="skyTile ${current ? "chosen" : ""} ${big ? "large" : ""}" data-peer="${esc(p.ID)}" aria-pressed="${current}"><div class="identity">${art(p)}<div><b>${esc(p.Name)}</b><small>${esc(p.Path)}</small></div></div><div class="spread"><strong>${esc(latest(p))}</strong>${chart(p, true)}</div></button>`;
+    if (big) {
+      const path = p.Online ? p.Path : "离线";
+      return `<button class="skyTile ${current ? "chosen" : ""}" data-peer="${esc(p.ID)}" aria-pressed="${current}">
+        ${art(p)}<span class="peerIdentity"><b title="${esc(p.Name)}">${esc(p.Name)}</b><small>${esc(p.OS || "未知系统")} · ${p.Online ? "在线" : "离线"}</small></span>
+        <span class="peerRoute ${linkKind(p)}">${esc(path)}</span>
+        <span class="peerTrend">${chart(p, true)}</span><strong>${latest(p)}</strong></button>`;
+    }
+    return `<button class="skyTile ${current ? "chosen" : ""}" data-peer="${esc(p.ID)}" aria-pressed="${current}"><div class="identity">${art(p)}<div><b>${esc(p.Name)}</b><small>${esc(p.Path)}</small></div></div><div class="spread"><strong>${latest(p)}</strong>${chart(p, true)}</div></button>`;
   }
   function prepare() {
     seed = 49;

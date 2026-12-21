@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -29,6 +30,7 @@ type region struct {
 	Latitude, Longitude *float64
 	Code, Name, Source  string
 	Nodes               []string
+	serverNames         []string
 }
 type pingSample struct {
 	At   int64
@@ -80,9 +82,9 @@ func parseRegions(data []byte) ([]region, error) {
 			RegionCode, RegionName string
 			Latitude, Longitude    *float64
 			Nodes                  []struct {
-				HostName, IPv4 string
-				DERPPort       int
-				STUNOnly       bool
+				HostName, IPv4, CertName string
+				DERPPort                 int
+				STUNOnly                 bool
 			}
 		}
 	}
@@ -120,6 +122,11 @@ func parseRegions(data []byte) ([]region, error) {
 				port = 443
 			}
 			a.Nodes = append(a.Nodes, net.JoinHostPort(host, strconv.Itoa(port)))
+			name := n.HostName
+			if n.CertName != "" {
+				name = n.CertName
+			}
+			a.serverNames = append(a.serverNames, name)
 		}
 		if len(a.Nodes) > 0 {
 			out = append(out, a)
@@ -285,45 +292,90 @@ func probePeer(ctx context.Context, p tsPeer) peerResult {
 	return pingResult(d.Name, out)
 }
 
-func regionTCP(ctx context.Context, r region, l *link) (string, bool) {
-	if l != nil && l.IP == "" {
-		return "未连接", false
-	}
-	for _, addr := range r.Nodes {
-		if ctx.Err() != nil {
-			return "检测超时", false
-		}
-		start := time.Now()
-		part, cancel := context.WithTimeout(ctx, 2500*time.Millisecond)
-		var conn net.Conn
-		var err error
-		if l == nil {
-			conn, err = (&net.Dialer{}).DialContext(part, "tcp", addr)
-		} else {
-			host, port, _ := net.SplitHostPort(addr)
-			if net.ParseIP(host) == nil {
-				var ips []string
-				ips, _, err = resolveScoped(part, *l, l.DNS, host, lookupOne)
-				if err != nil || len(ips) == 0 {
-					cancel()
-					continue
-				}
-				addr = net.JoinHostPort(ips[0], port)
-			}
-			conn, err = bound(part, *l, "tcp4", addr)
-		}
-		cancel()
-		if err == nil {
-			conn.Close()
-			return fmt.Sprintf("%d ms", elapsed(start)), true
-		}
-		if errors.Is(err, errBind) {
-			return "无法绑定", false
-		}
-	}
-	return "未连通", false
+type relayTiming struct {
+	Node             int
+	ConnectUS, TLSUS int64
+	Problem          string
 }
-func (d *Desk) ProbeRegion(code string, compare bool) ([]string, error) {
+
+func dialRelay(ctx context.Context, addr string, l *link) (net.Conn, error) {
+	if l == nil {
+		return (&net.Dialer{}).DialContext(ctx, "tcp", addr)
+	}
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return nil, err
+	}
+	if net.ParseIP(host) == nil {
+		ips, _, err := resolveScoped(ctx, *l, l.DNS, host, lookupOne)
+		if err != nil {
+			return nil, err
+		}
+		if len(ips) == 0 {
+			return nil, errors.New("解析失败")
+		}
+		addr = net.JoinHostPort(ips[0], port)
+	}
+	return bound(ctx, *l, "tcp4", addr)
+}
+
+// Scheduled checks stop at TCP. Only an explicit diagnostic starts TLS.
+func probeRelay(ctx context.Context, r region, l *link, handshake bool) relayTiming {
+	if l != nil && l.IP == "" {
+		return relayTiming{Problem: "未连接"}
+	}
+	for i, addr := range r.Nodes {
+		if ctx.Err() != nil {
+			return relayTiming{Problem: "检测超时"}
+		}
+		part, cancel := context.WithTimeout(ctx, 2500*time.Millisecond)
+		start := time.Now()
+		conn, err := dialRelay(part, addr, l)
+		connected := time.Now()
+		if err != nil {
+			cancel()
+			if errors.Is(err, errBind) {
+				return relayTiming{Problem: "无法绑定"}
+			}
+			continue
+		}
+		defer cancel()
+		defer conn.Close()
+		result := relayTiming{Node: i + 1, ConnectUS: max(1, connected.Sub(start).Microseconds())}
+		if !handshake {
+			return result
+		}
+		name, _, _ := net.SplitHostPort(addr)
+		if i < len(r.serverNames) && r.serverNames[i] != "" {
+			name = r.serverNames[i]
+		}
+		err = tls.Client(conn, &tls.Config{ServerName: name}).HandshakeContext(part)
+		result.TLSUS = max(1, time.Since(connected).Microseconds())
+		var cert *tls.CertificateVerificationError
+		switch {
+		case err == nil:
+		case errors.As(err, &cert):
+			result.Problem = "证书未通过验证"
+		case part.Err() != nil:
+			result.Problem = "TLS 超时"
+		default:
+			result.Problem = "TLS 握手失败"
+		}
+		return result
+	}
+	return relayTiming{Problem: "未连通"}
+}
+func regionTCP(ctx context.Context, r region, l *link) (string, bool) {
+	v := probeRelay(ctx, r, l, false)
+	if v.Problem != "" {
+		return v.Problem, false
+	}
+	if v.ConnectUS < 1000 {
+		return "<1 ms", true
+	}
+	return fmt.Sprintf("%.1f ms", float64(v.ConnectUS)/1000), true
+}
+func (d *Desk) ProbeRegion(code string, compare bool) ([]relayTiming, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
 	defer cancel()
 	list, err := regions(ctx)
@@ -335,14 +387,13 @@ func (d *Desk) ProbeRegion(code string, compare bool) ([]string, error) {
 			continue
 		}
 		if !compare {
-			text, _ := regionTCP(ctx, r, nil)
-			return []string{text}, nil
+			return []relayTiming{probeRelay(ctx, r, nil, true)}, nil
 		}
 		n := inspect(d.app.state().Config)
 		var wg sync.WaitGroup
-		values := make([]string, 2)
+		values := make([]relayTiming, 2)
 		for i, l := range []*link{&n.WiFi, &n.USB} {
-			wg.Go(func() { values[i], _ = regionTCP(ctx, r, l) })
+			wg.Go(func() { values[i] = probeRelay(ctx, r, l, true) })
 		}
 		wg.Wait()
 		return values, nil

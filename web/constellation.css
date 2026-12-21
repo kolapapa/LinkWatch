@@ -24,9 +24,6 @@
   margin-top: 14px;
   overflow-wrap: anywhere;
 }
-#tsBody > .tsRow {
-  padding: 12px;
-}
 #tsBody > .tsFact {
   background: var(--card);
   border-radius: 14px;
@@ -101,7 +98,7 @@
 .skyNode:hover .skyDevice {
   transform: translateY(-4px);
 }
-.skyNode span,
+.skyNode > span,
 .skyDelay {
   left: 50%;
   width: max-content;
@@ -112,7 +109,7 @@
   text-overflow: ellipsis;
   line-height: 1.4;
 }
-.skyNode span {
+.skyNode > span {
   position: absolute;
   top: 104%;
 }
@@ -121,12 +118,14 @@
   font-size: clamp(10px, 1.8cqw, 15px);
   font-weight: 500;
 }
-.skyNode.chosen span {
+.skyNode.chosen > span {
   color: var(--path);
   font-weight: 750;
 }
 .skyNode.chosen .skyDevice {
-  filter: drop-shadow(0 5px 8px color-mix(in srgb, var(--halo) 38%, transparent));
+  filter: drop-shadow(
+    0 5px 8px color-mix(in srgb, var(--halo) 38%, transparent)
+  );
 }
 .skyKey {
   bottom: 4%;
@@ -316,19 +315,6 @@
   width: 43%;
   height: 25px;
 }
-.skyTiles.catalog {
-  margin: 0;
-  max-height: 590px;
-  overflow: auto;
-  padding: 3px;
-}
-.skyTile.large .identity {
-  display: block;
-}
-.skyTile.large .skyDevice {
-  width: 84%;
-  margin: 8px auto 20px;
-}
 .skySurface {
   --idle: #a7c7dc;
   --dot: #7facbb;
@@ -416,10 +402,10 @@
   .skySide {
     gap: 8px;
   }
-  .skyTile:not(.large) .identity {
+  .skyTiles:not(.catalog) .skyTile .identity {
     display: block;
   }
-  .skyTile:not(.large) .skyDevice {
+  .skyTiles:not(.catalog) .skyTile .skyDevice {
     width: 49px;
     margin-bottom: 6px;
   }
@@ -428,9 +414,6 @@
   }
   .skyTile {
     padding: 10px;
-  }
-  .skyTiles.catalog {
-    grid-template-columns: 1fr 1fr;
   }
   .skyTile .tinyTrend {
     width: 36%;
@@ -467,14 +450,98 @@
   .skySide .primary {
     margin: 0;
   }
-  .skyTile:not(.large) .identity {
+  .skyTiles:not(.catalog) .skyTile .identity {
     display: flex;
   }
-  .skyTile:not(.large) .skyDevice {
+  .skyTiles:not(.catalog) .skyTile .skyDevice {
     width: 28%;
   }
-  .skyTiles.catalog {
-    max-height: 350px;
-    grid-template-columns: repeat(3, 1fr);
+}
+
+.skyTiles.catalog {
+  display: block;
+  margin: 0;
+  overflow: auto;
+  max-height: 570px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: 18px;
+}
+.catalog .skyTile {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 18% 15% 65px;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  transform: none;
+}
+.catalog .skyTile:last-child {
+  border-bottom: 0;
+}
+.catalog .skyTile:hover {
+  background: var(--sub);
+}
+.catalog .skyTile.chosen {
+  background: color-mix(in srgb, var(--path) 9%, var(--card));
+  box-shadow: inset 3px 0 var(--path);
+}
+.catalog .skyDevice,
+.catalog .tinyTrend {
+  width: 100%;
+}
+.catalog .skyTile strong,
+.peerRoute {
+  color: var(--muted);
+  font-size: 13px;
+  text-align: right;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.peerRoute {
+  text-align: left;
+}
+.peerRoute.direct {
+  color: var(--path);
+}
+.peerRoute.relay {
+  color: var(--via);
+}
+.pingTime {
+  font-variant-numeric: tabular-nums;
+}
+.pingTime.normal {
+  color: #1964ae;
+}
+.pingTime.elevated {
+  color: #896500;
+}
+.pingTime.slow {
+  color: #b34d00;
+}
+.pingTime.severe {
+  color: var(--red);
+}
+[data-theme="aurora"] .pingTime.normal {
+  color: #79c3ff;
+}
+[data-theme="aurora"] .pingTime.elevated {
+  color: #f2d36a;
+}
+[data-theme="aurora"] .pingTime.slow {
+  color: #ffac5e;
+}
+@container (max-width: 735px) {
+  .catalog .skyTile {
+    grid-template-columns: 38px minmax(0, 1fr) 22% 60px;
+  }
+  .peerTrend {
+    display: none;
   }
 }

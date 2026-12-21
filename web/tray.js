@@ -190,13 +190,6 @@ function render(s) {
   $("notice").title = shortcut ? '打开 Tailscale' : '';
   if (shortcut) $("notice").dataset.act = 'tunnel'; else delete $("notice").dataset.act;
 }
-function latencyBand(ms) {
-  if (ms > 500) return "severe";
-  if (ms > 200) return "slow";
-  if (ms > 100) return "elevated";
-  return "normal";
-}
-
 const metrics = document.querySelector(".metrics");
 $("spark").onpointerover = (event) => {
   if (event.target.dataset.tip)

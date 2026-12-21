@@ -1,212 +1,234 @@
-.worldPanel {
-  --north: #235365;
-  --south: #184548;
-  --coast: #559698;
-  --pin: #75f6d0;
-  --ocean: #0e202f;
-  --text: #effffb;
-  --subtle: #9fbec8;
-  --focus: #c2f35e;
-  --badge: #0c202bed;
-  overflow: hidden;
-  border-radius: 22px;
-  background:
-    radial-gradient(ellipse at 48% 45%, #183a48, transparent 77%), var(--ocean);
+.worldPanel,
+.relayList {
   border: 1px solid var(--line);
-  color: var(--text);
+  border-radius: 18px;
+  background: var(--card);
+  overflow: hidden;
+}
+.worldPanel {
+  --ocean: #142f42;
+  --land: #67bea9;
+  --oceanEdge: #0e2133;
 }
 [data-theme="sea"] .worldPanel {
-  --north: #96d2c4;
-  --south: #b2ddcf;
-  --coast: #438f94;
-  --pin: #036d69;
-  --ocean: #ddf3f9;
-  --subtle: #355f69;
-  --text: #0b3a42;
-  --focus: #006357;
-  --badge: #fafffff2;
-  background: radial-gradient(ellipse, #f4ffff, transparent 85%), var(--ocean);
+  --ocean: #e2f6f7;
+  --land: #55a59c;
+  --oceanEdge: #f5fcfc;
 }
 [data-theme="apricot"] .worldPanel {
-  --north: #f7bf84;
-  --south: #f0af84;
-  --coast: #bd774a;
-  --pin: #9c420d;
-  --ocean: #fff2df;
-  --subtle: #835839;
-  --text: #502916;
-  --focus: #a23710;
-  --badge: #fffcf4f2;
-  background: radial-gradient(ellipse, #fffaf3, transparent 85%), var(--ocean);
-}
-.worldPanel small {
-  color: var(--subtle);
+  --ocean: #fff1de;
+  --land: #d0925c;
+  --oceanEdge: #fffbf4;
 }
 .worldTop,
-.worldLegend,
-.placeDetail,
-.unmapped {
+.globeTools,
+.relayActions,
+.relayRow,
+.relayRow button[data-region] {
   display: flex;
   align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
+  gap: 8px;
 }
 .worldTop {
-  padding: 15px 20px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
 }
-.worldTop h2,
-.placeDetail h2 {
+.worldPanel h2 {
   margin: 0;
-  font-size: 19px;
+  font-size: 17px;
 }
-.worldTop .segment {
-  background: var(--badge);
-}
-.worldTop .segment button {
-  color: var(--subtle);
-}
-.worldTop .segment .selected {
-  background: var(--focus);
-  color: var(--ocean);
+.globeGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr);
 }
 .worldCanvas {
   position: relative;
-  aspect-ratio: 2;
-  isolation: isolate;
   overflow: hidden;
-  border-block: 1px solid var(--line);
+  min-height: 350px;
+  background: radial-gradient(ellipse, var(--ocean), var(--oceanEdge));
+  isolation: isolate;
 }
-.atlas {
+.worldCanvas canvas {
   position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  display: block;
+  color: var(--land);
+  cursor: grab;
+  touch-action: none;
+}
+.worldCanvas canvas:active {
+  cursor: grabbing;
+}
+.worldCanvas > small {
+  position: absolute;
+  bottom: 12px;
+  left: 14px;
+  font-size: 11px;
   pointer-events: none;
+}
+.globeTools {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 4;
+}
+.globeTools .segment,
+.globeTools .outline {
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+.globeTools button,
+.globeTools .segment button {
+  font-size: 12px;
+  padding: 5px 9px;
 }
 .mapPin {
   position: absolute;
-  width: 18px;
-  height: 18px;
-  transform: translate(-50%, -50%);
-  border: 0;
+  display: grid;
+  place-items: center;
   background: none;
   padding: 0;
-  z-index: 2;
+  width: 22px;
+  height: 22px;
+  transform: translate(-50%, -50%);
+  z-index: 1;
+}
+.mapPin[hidden] {
+  display: none;
 }
 .mapPin i {
-  display: block;
-  border-radius: 50%;
-  background: var(--pin);
-  border: 1.5px solid var(--badge);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pin) 28%, transparent);
-  height: 9px;
-  width: 9px;
-}
-.mapPin.estimated i {
-  border-radius: 2px;
-  transform: rotate(45deg);
   width: 10px;
   height: 10px;
-}
-.mapPin.home:before,
-.mapPin[aria-pressed="true"]:after {
-  content: "";
-  position: absolute;
-  width: 19px;
-  height: 19px;
-  border: 1.5px solid var(--focus);
+  border: 2px solid var(--card);
   border-radius: 50%;
+  background: var(--path);
+  box-shadow: 0 1px 6px #082f4033;
 }
-.mapPin[aria-pressed="true"]:after {
-  width: 27px;
-  height: 27px;
-  opacity: 0.6;
-  animation: worldFocus 2.4s infinite ease-out;
+.mapPin.estimated i {
+  border-radius: 3px;
+  transform: rotate(45deg);
+}
+.mapPin[aria-pressed="true"] i {
+  width: 15px;
+  height: 15px;
+  box-shadow:
+    0 0 0 6px color-mix(in srgb, var(--path) 22%, transparent),
+    0 0 0 13px color-mix(in srgb, var(--path) 10%, transparent);
 }
 .mapPin span {
-  display: none;
   position: absolute;
-  font-size: 12px;
-  white-space: nowrap;
+  bottom: 33px;
+  display: none;
+  padding: 4px 10px;
+  max-width: 130px;
   overflow: hidden;
   text-overflow: ellipsis;
-  line-height: 21px;
-  color: var(--text);
-  background: var(--badge);
-  border-radius: 7px;
-  pointer-events: none;
-  box-shadow: 0 1px 5px #1233;
+  white-space: nowrap;
+  color: var(--fg);
+  background: var(--card);
+  border-radius: 9px;
+  box-shadow: 0 2px 8px #082f4017;
+  font-size: 13px;
 }
-.mapPin .visible,
-.mapPin:hover span,
-.mapPin:focus-visible span {
-  display: block;
-}
-.mapPin.home {
-  z-index: 3;
-}
-.mapPin[aria-pressed="true"] {
-  z-index: 4;
+.mapPin[aria-pressed="true"],
+.mapPin:hover,
+.mapPin:focus-visible {
+  z-index: 2;
 }
 .mapPin[aria-pressed="true"] span,
 .mapPin:hover span,
 .mapPin:focus-visible span {
-  color: var(--ocean);
-  font-weight: 650;
-  background: var(--focus);
-}
-.mapPin:hover,
-.mapPin:focus-visible {
-  z-index: 6;
-}
-.worldLegend {
-  font-size: 12px;
-  gap: 16px;
-  color: var(--subtle);
-  padding: 12px 20px;
-}
-.worldLegend span:last-of-type {
-  color: var(--focus);
-  font-weight: 600;
+  display: block;
 }
 .placeDetail {
-  border-radius: 18px;
-  background: var(--card);
-  padding: 16px 20px;
-  border: 1px solid var(--line);
-  margin: 12px 0 22px;
+  border-left: 1px solid var(--line);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.placeDetail .heading {
+  justify-content: space-between;
 }
 .placeDetail h2 {
-  margin-bottom: 6px;
+  font-size: 21px;
 }
-.placeDetail b {
+.placeDetail details {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: auto;
+}
+.placeDetail summary {
+  cursor: pointer;
+  padding-top: 5px;
+}
+.relayActions {
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.relayActions button {
+  flex: 1;
+  font-size: 13px;
+  padding: 9px 5px;
+  white-space: nowrap;
+}
+.relayResult {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
   font-size: 13px;
 }
-.unmapped {
-  margin-bottom: 18px;
+.relayTimes {
+  display: flex;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
 }
-.tsRow .regionName {
-  font-weight: 600;
-  color: var(--accent);
+.relayTimes b {
+  color: var(--fg);
+}
+.relayTimes small {
+  width: 100%;
+}
+.relayList {
+  margin-top: 14px;
+}
+.relayRow {
+  border-bottom: 1px solid var(--line);
+  padding: 0 12px;
+}
+.relayRow:last-child {
+  border: 0;
+}
+.relayRow button[data-region] {
   text-align: left;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 0.7fr auto;
+  padding: 13px 10px;
+  font-size: 13px;
 }
-@keyframes worldFocus {
-  from {
-    transform: scale(0.55);
-    opacity: 0.88;
-  }
-  to {
-    transform: scale(1.22);
-    opacity: 0;
-  }
+.relayRow button[data-region][aria-pressed="true"] {
+  color: var(--path);
 }
-@media (prefers-reduced-motion: reduce) {
-  .mapPin[aria-pressed="true"]:after {
-    animation: none;
-  }
+.relayRow:hover {
+  background: var(--sub);
 }
-#tunnel.sleeping .mapPin:after {
-  animation-play-state: paused;
+@container (max-width: 680px) {
+  .globeGrid {
+    grid-template-columns: 1fr;
+  }
+  .worldCanvas {
+    min-height: 295px;
+  }
+  .placeDetail {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    padding: 14px;
+  }
 }

@@ -56,6 +56,7 @@ func TestMain(m *testing.M) {
 	for i := range 60 {
 		e.tunnelPreview.Devices[0].Samples = append(e.tunnelPreview.Devices[0].Samples, pingSample{At: time.Now().Unix() - int64(59-i)*300, US: int64(10000 + i*1737%6300 + 22000/(1+(i-34)*(i-34))), Path: "直连"})
 	}
+	e.tunnelPreview.Devices[1].Samples = []pingSample{{At: time.Now().Unix(), US: 143000, Path: "中继 bj"}}
 	e.sw.apply = func([]service, []service) error { panic("unexpected network mutation in UI test") }
 	ok := make(chan bool, 1)
 	mygo.App.SetName("LinkWatch Test")
@@ -86,6 +87,99 @@ func TestMain(m *testing.M) {
 				return false
 			}
 			if !wait(`document.querySelectorAll('.panel').length>=1 && document.querySelectorAll('.entry').length>0 && !document.querySelector('#check').disabled`) {
+				return
+			}
+			screenshot := func(window *mygo.Window, name string) bool {
+				dir := os.Getenv("LINKWATCH_THEME_DIR")
+				if dir == "" {
+					return true
+				}
+				time.Sleep(300 * time.Millisecond)
+				data, err := window.CapturePage()
+				return err == nil && os.WriteFile(filepath.Join(dir, name+".png"), data, 0600) == nil
+			}
+			themes := []string{"aurora", "sea", "apricot"}
+			checkTunnelPage := func(id int) bool {
+				eval(`document.querySelector('nav [data-tab=prefs]').click()`)
+				eval(fmt.Sprintf(`document.querySelector('[data-choice="%d"]').click()`, id))
+				if !wait(fmt.Sprintf(`!busy && document.documentElement.dataset.theme==='%s' && document.querySelector('[data-choice="%d"]').getAttribute('aria-pressed')==='true'`, themes[id], id)) {
+					return false
+				}
+				eval(`document.querySelector('nav [data-tab=tunnel]').click()`)
+				eval(`document.querySelector('[data-view=map]').click()`)
+				if !wait(`all('#tsBody .skyTile').length===3 && all('.skyWire.direct').length===1 && all('.skyWire.relay').length===1 && all('.skyWire.idle').length===1 && all('.skyWire .moving').length===2 && !!document.querySelector('.skyChart') && $('tunnel').scrollWidth<=$('tunnel').clientWidth+1`) {
+					return false
+				}
+				if !wait(`!!document.querySelector('.skyScene canvas') && all('.skyNode .skyDelay').length===3 &&
+					Array.from(document.querySelectorAll('.skyWire .moving')).every(flow => {
+						const fade = flow.parentElement.querySelector('linearGradient');
+						const end = fade?.lastElementChild;
+						return end?.getAttribute('stop-opacity')==='0' && end.offset.baseVal < 1 && flow.getAttribute('stroke')==='url(#'+fade.id+')';
+					})`) || !screenshot(w, themes[id]+"-map") {
+					return false
+				}
+				eval(`document.querySelector('[data-view=devices]').click();document.querySelector('.skyTile[data-peer=d2]').click()`)
+				if !wait(`document.querySelector('.skySide').innerText.includes('随身手机') && all('.catalog .skyTile').length===4 && all('.catalog .skyTile')[1].offsetTop>all('.catalog .skyTile')[0].offsetTop && !!document.querySelector('.catalog .pingTime.normal') && !!document.querySelector('.catalog .pingTime.elevated') && document.querySelector('.facts .pingTime').textContent==='143 ms' && $('tunnel').scrollWidth<=$('tunnel').clientWidth+1`) || !screenshot(w, themes[id]+"-devices") {
+					return false
+				}
+				eval(`document.querySelector('.skyTile[data-peer=d4]').click();document.querySelector('[data-view=map]').click()`)
+				if !wait(`all('.skyWire').length===2 && !!document.querySelector('.skyDelay.offline') && !document.querySelector('.skyWire.idle')`) {
+					return false
+				}
+				eval(`document.querySelector('[data-view=regions]').click()`)
+				eval(`document.querySelector('[data-scope="0"]').click()`)
+				if !wait(`all('.placeDetail [data-compare]').length===1 && all('.mapPin').length===1 && !!document.querySelector('.mapPin.home.estimated:not([hidden])') && document.querySelector('.worldCanvas canvas').width>0 && !document.querySelector('.relayList')`) || !screenshot(w, themes[id]+"-regions") {
+					return false
+				}
+				if !wait(`Math.abs(parseFloat(document.querySelector('.mapPin').style.left)-document.querySelector('.worldCanvas').clientWidth/2)<1`) {
+					return false
+				}
+				eval(`document.querySelector('.worldCanvas canvas').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'}))`)
+				if !wait(`parseFloat(document.querySelector('.mapPin').style.left) < document.querySelector('.worldCanvas').clientWidth/2-10`) {
+					return false
+				}
+				eval(`document.querySelector('[data-recenter]').click()`)
+				if !wait(`Math.abs(parseFloat(document.querySelector('.mapPin').style.left)-document.querySelector('.worldCanvas').clientWidth/2)<1`) {
+					return false
+				}
+				eval(`document.querySelector('[data-scope="1"]').click()`)
+				if !wait(`all('.mapPin').length===28 && all('.relayRow').length===29 && !!document.querySelector('.relayRow [data-region=lab]') && document.querySelector('.worldCanvas canvas').dataset.zoom==='1'`) || !screenshot(w, themes[id]+"-globe") {
+					return false
+				}
+				eval(`document.querySelector('.relayRow [data-region=fra]').click();document.querySelector('[data-world-zoom="8"]').click()`)
+				if !wait(`!!document.querySelector('.mapPin[data-region=fra]:not([hidden])') && Math.abs(parseFloat(document.querySelector('.mapPin[data-region=fra]').style.left)-document.querySelector('.worldCanvas').clientWidth/2)<1 && document.querySelector('.placeDetail').innerText.includes('法兰克福') && document.querySelector('.placeDetail').innerText.includes('客户端坐标')`) || !screenshot(w, themes[id]+"-europe") {
+					return false
+				}
+				eval(`document.querySelector('[data-scope="0"]').click();document.querySelector('[data-view=diagnostics]').click()`)
+				if !wait(`!!document.querySelector('[data-netcheck]')`) {
+					return false
+				}
+				eval(`document.querySelector('[data-view=map]').click();document.querySelector('.skyTile[data-peer=d1]').click()`)
+
+				return true
+			}
+			if os.Getenv("LINKWATCH_UI_PAGE") == "tunnel" {
+				w.SetSize(1080, 754)
+				w.Show()
+				defer w.SetSize(1080, 754)
+				if !wait(`innerWidth===1080 && !document.hidden`) {
+					return
+				}
+				for _, id := range []int{1, 2, 0} {
+					if !checkTunnelPage(id) {
+						return
+					}
+				}
+				w.SetSize(830, 610)
+				eval(`document.querySelector('[data-view=regions]').click()`)
+				if !wait(`innerWidth<=830 && !!document.querySelector('.worldCanvas') && $('tunnel').scrollWidth<=$('tunnel').clientWidth+1`) || !screenshot(w, "small-regions") {
+					return
+				}
+				eval(`document.querySelector('[data-view=devices]').click()`)
+				if !wait(`!!document.querySelector('.catalog') && $('tunnel').scrollWidth<=$('tunnel').clientWidth+1`) || !screenshot(w, "small-devices") {
+					return
+				}
+				ok <- true
 				return
 			}
 			fmt.Println(eval(`JSON.stringify({mode:document.querySelector('#mode').innerText, entries:document.querySelectorAll('.entry').length, overflow:document.querySelector('main').scrollWidth>document.querySelector('main').clientWidth})`))
@@ -173,15 +267,6 @@ func TestMain(m *testing.M) {
 			if !wait(`document.documentElement.dataset.theme==='aurora' && $('focus').offsetWidth>0`) {
 				return
 			}
-			screenshot := func(window *mygo.Window, name string) bool {
-				dir := os.Getenv("LINKWATCH_THEME_DIR")
-				if dir == "" {
-					return true
-				}
-				time.Sleep(300 * time.Millisecond)
-				data, err := window.CapturePage()
-				return err == nil && os.WriteFile(filepath.Join(dir, name+".png"), data, 0600) == nil
-			}
 			eval(`$('dWiFi').open=true;if($('dUSB'))$('dUSB').open=true;$('dWiFi').scrollIntoView({block:'center'})`)
 			if !wait(`!!document.querySelector('#dWiFi .phaseRow')`) || !screenshot(w, "probe-detail") {
 				return
@@ -209,47 +294,10 @@ func TestMain(m *testing.M) {
 			}
 			seedServiceSamples(e)
 			seedUsage(e)
-			themes := []string{"aurora", "sea", "apricot"}
 			for _, id := range []int{1, 2, 0} {
-				eval(`document.querySelector('nav [data-tab=prefs]').click()`)
-				eval(fmt.Sprintf(`document.querySelector('[data-choice="%d"]').click()`, id))
-				if !wait(fmt.Sprintf(`!busy && document.documentElement.dataset.theme==='%s' && document.querySelector('[data-choice="%d"]').getAttribute('aria-pressed')==='true'`, themes[id], id)) {
+				if !checkTunnelPage(id) {
 					return
 				}
-				eval(`document.querySelector('nav [data-tab=tunnel]').click()`)
-				eval(`document.querySelector('[data-view=map]').click()`)
-				if !wait(`all('#tsBody .skyTile').length===3 && all('.skyWire.direct').length===1 && all('.skyWire.relay').length===1 && all('.skyWire.idle').length===1 && all('.skyWire .moving').length===2 && !!document.querySelector('.skyChart') && $('tunnel').scrollWidth<=$('tunnel').clientWidth+1`) {
-					return
-				}
-				if !wait(`!!document.querySelector('.skyScene canvas') && all('.skyNode .skyDelay').length===3 &&
-					Array.from(document.querySelectorAll('.skyWire .moving')).every(flow => {
-						const fade = flow.parentElement.querySelector('linearGradient');
-						const end = fade?.lastElementChild;
-						return end?.getAttribute('stop-opacity')==='0' && end.offset.baseVal < 1 && flow.getAttribute('stroke')==='url(#'+fade.id+')';
-					})`) || !screenshot(w, themes[id]+"-map") {
-					return
-				}
-				eval(`document.querySelector('[data-view=devices]').click();document.querySelector('.skyTile[data-peer=d2]').click()`)
-				if !wait(`document.querySelector('.skySide').innerText.includes('随身手机') && all('.catalog .skyTile').length===4 && $('tunnel').scrollWidth<=$('tunnel').clientWidth+1`) || !screenshot(w, themes[id]+"-devices") {
-					return
-				}
-				eval(`document.querySelector('.skyTile[data-peer=d4]').click();document.querySelector('[data-view=map]').click()`)
-				if !wait(`all('.skyWire').length===2 && !!document.querySelector('.skyDelay.offline') && !document.querySelector('.skyWire.idle')`) {
-					return
-				}
-				eval(`document.querySelector('[data-view=regions]').click()`)
-				if !wait(`all('.tsActions [data-compare]').length===29 && all('.mapPin').length===28 && !!document.querySelector('.mapPin.home.estimated') && !!document.querySelector('.unmapped [data-region=lab]')`) || !screenshot(w, themes[id]+"-regions") {
-					return
-				}
-				eval(`document.querySelector('.mapPin[data-region=fra]').click();document.querySelector('[data-world-zoom="8"]').click()`)
-				if !wait(`all('.mapPin').length<28 && $('tsBody').innerText.includes('法兰克福') && document.querySelector('.placeDetail').innerText.includes('客户端坐标')`) || !screenshot(w, themes[id]+"-europe") {
-					return
-				}
-				eval(`document.querySelector('[data-world-zoom="1"]').click();document.querySelector('.mapPin[data-region=bj]').click();document.querySelector('[data-view=diagnostics]').click()`)
-				if !wait(`!!document.querySelector('[data-netcheck]')`) {
-					return
-				}
-				eval(`document.querySelector('[data-view=map]').click();document.querySelector('.skyTile[data-peer=d1]').click()`)
 				if id == 0 && !screenshot(w, "themes") {
 					return
 				}

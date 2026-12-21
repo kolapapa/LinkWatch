@@ -82,17 +82,6 @@
   color: var(--muted);
   line-height: 1.65;
 }
-.tsRow {
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1.2fr) minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  min-height: 64px;
-  border-top: 1px solid var(--line);
-  font-size: 13px;
-  padding: 10px 0;
-  overflow-wrap: anywhere;
-}
 .tsStar {
   color: var(--muted);
   background: none;
@@ -102,19 +91,6 @@
 .tsStar[aria-pressed="true"],
 #tsBody .tsWarning {
   color: var(--gold);
-}
-.tsRow small {
-  display: block;
-  margin-top: 4px;
-}
-.tsActions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.tsActions button {
-  font-size: 12px;
 }
 .tsFact {
   display: flex;
@@ -289,12 +265,6 @@
   .ruleHeading button.outline {
     font-size: 12px;
     padding: 6px 9px;
-  }
-  .tsRow {
-    gap: 7px;
-  }
-  .tsActions {
-    max-width: 162px;
   }
   .eventItem > div {
     padding-left: 0;
