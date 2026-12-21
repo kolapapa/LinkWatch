@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 )
@@ -111,7 +113,7 @@ func (e *engine) verifyRoute(ctx context.Context, id uint64, n network, cfg sett
 		var wg sync.WaitGroup
 		wg.Go(func() { report.Web, report.WebFailed = systemWeb(part, cfg.Rules) })
 		if cfg.TunnelWatch {
-			wg.Go(func() { report.Tunnel = checkTunnel(part, last) })
+			wg.Go(func() { report.Tunnel = checkTunnel(part, last, cfg) })
 		}
 		wg.Wait()
 		stop()
@@ -138,16 +140,15 @@ func repairNeeded(previous tunnelReport, r assurance, n network, cfg settings) b
 	if !cfg.TunnelRepair || !cfg.TunnelWatch || r.WebFailed || r.Web == "" || !previous.Failed || !r.Tunnel.Failed || n.VPN != "Tailscale" || n.Guard != "" {
 		return false
 	}
-	matches := 0
+	matches := make(map[string]bool)
 	for _, a := range previous.Peers {
 		for _, b := range r.Tunnel.Peers {
-			if a.Name != "" && a.Name == b.Name {
-				matches++
-				break
+			if a.peerID != "" && a.peerID == b.peerID {
+				matches[a.peerID] = true
 			}
 		}
 	}
-	return matches >= 2
+	return len(matches) >= 2
 }
 
 func (e *engine) rebind(ctx context.Context, id uint64, n network) string {
@@ -163,6 +164,44 @@ func (e *engine) rebind(ctx context.Context, id uint64, n network) string {
 	return "已重绑一次"
 }
 
+func (d *Desk) RebindTunnel() (string, error) {
+	e := d.app
+	if !e.live {
+		return "", errors.New("演示环境不执行重绑")
+	}
+	if !confirm("重新绑定 Tailscale 网络？", "现有连接可能短暂中断。不会更改默认网络、DNS 或静态路由。", "重新绑定") {
+		return "已取消", nil
+	}
+	e.op.Lock()
+	defer e.op.Unlock()
+	if e.closed || e.suspended || e.stopping.Load() || e.pausing.Load() != 0 {
+		return "", errors.New("当前状态不允许重绑")
+	}
+	n := e.sw.current()
+	if n.VPN != "Tailscale" || n.Guard != "" {
+		return "", errors.New("请确认分流 Tailscale 已连接且网络保护已解除")
+	}
+	if time.Since(e.verify.lastRepair) < 10*time.Minute {
+		return "", errors.New("重绑冷却中，请稍后再试")
+	}
+	e.stopVerification()
+	e.verify.lastRepair = time.Now()
+	v := e.state()
+	v.Verify = assurance{}
+	_, err := tailscale(context.Background(), "debug", "rebind")
+	text := "已请求 Tailscale 重新绑定"
+	if err != nil {
+		text = "Tailscale 重绑失败"
+	}
+	e.events.add(time.Now().Unix(), "tunnel", text, "手动操作", routeName(n))
+	e.saveEvents(&v)
+	if e.cfg.TunnelWatch {
+		e.beginVerification(&v, false, true)
+	}
+	e.publish(v)
+	return text, nil
+}
+
 func (e *engine) finishVerification(id uint64, r assurance) {
 	e.op.Lock()
 	defer e.op.Unlock()
@@ -174,9 +213,12 @@ func (e *engine) finishVerification(id uint64, r assurance) {
 	if len(r.Tunnel.Peers) > 0 {
 		e.verify.lastPeers = r.Tunnel.Peers
 	}
+	for _, p := range r.Tunnel.Peers {
+		e.rememberPing(p.peerID, p, r.At)
+	}
 	v.Verify = r
-	e.publish(v)
 	if r.At == 0 {
+		e.publish(v)
 		return
 	}
 	alert := ""
@@ -185,10 +227,24 @@ func (e *engine) finishVerification(id uint64, r assurance) {
 	}
 	if r.Tunnel.Degraded {
 		alert += " Tailscale · " + r.Tunnel.State
-		if r.Tunnel.Beijing == "TCP 不可达" {
-			alert += " · 北京中继 TCP 不可达"
+		if r.Tunnel.Issue != "" {
+			alert += " · " + r.Tunnel.Issue
 		}
 	}
+	alert = strings.TrimSpace(alert)
+	if alert != e.events.TunnelAlert || r.Repair != "" {
+		title := alert
+		if title == "" {
+			title = "连接复查已恢复"
+		}
+		if r.Repair != "" {
+			title = r.Repair + " · " + title
+		}
+		e.events.add(r.At, "tunnel", title, strings.TrimSpace(r.Web+" "+r.Tunnel.Relays), r.Route)
+		e.events.TunnelAlert = alert
+		e.saveEvents(&v)
+	}
+	e.publish(v)
 	if alert != e.verify.alert && e.cfg.Notify && e.notify != nil {
 		if alert == "" {
 			go e.notify(r.Route + " · 连接复查已恢复")

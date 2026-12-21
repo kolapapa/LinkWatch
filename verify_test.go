@@ -89,18 +89,22 @@ func TestTunnelEvidence(t *testing.T) {
 	if pingResult("example", []byte("cli error")).timedOut {
 		t.Fatal("cli failure is not a timeout")
 	}
-	nodes := beijingNodes([]byte(`{"Regions":{"7":{"RegionCode":"bj","Nodes":[{"IPv4":"203.0.113.8","DERPPort":8443},{"HostName":"example.org","STUNOnly":true}]}}}`))
+	regions, err := parseRegions([]byte(`{"Regions":{"7":{"RegionCode":"bj","Nodes":[{"IPv4":"203.0.113.8","DERPPort":8443},{"HostName":"example.org","STUNOnly":true}]}}}`))
+	if err != nil || len(regions) != 1 {
+		t.Fatal(err, regions)
+	}
+	nodes := regions[0].Nodes
 	if len(nodes) != 1 || nodes[0] != "203.0.113.8:8443" {
 		t.Fatal(nodes)
 	}
 	n := network{VPN: "Tailscale"}
 	cfg := settings{TunnelWatch: true, TunnelRepair: true}
-	a := tunnelReport{Failed: true, Peers: []peerResult{{Name: "one"}, {Name: "two"}}}
+	a := tunnelReport{Failed: true, Peers: []peerResult{{Name: "one", peerID: "a"}, {Name: "two", peerID: "b"}}}
 	r := assurance{Web: "HTTPS 3/3", Tunnel: a}
 	if !repairNeeded(a, r, n, cfg) {
 		t.Fatal("multi-peer outage")
 	}
-	for _, tc := range []string{"guard", "disabled", "web", "offline", "single", "newpeers", "unknown"} {
+	for _, tc := range []string{"guard", "disabled", "web", "offline", "single", "newpeers", "duplicate", "unknown"} {
 		b, v, x := r, n, cfg
 		switch tc {
 		case "guard":
@@ -114,7 +118,9 @@ func TestTunnelEvidence(t *testing.T) {
 		case "single":
 			b.Tunnel.Peers = a.Peers[:1]
 		case "newpeers":
-			b.Tunnel.Peers = []peerResult{{Name: "three"}, {Name: "four"}}
+			b.Tunnel.Peers = []peerResult{{Name: "one", peerID: "c"}, {Name: "two", peerID: "d"}}
+		case "duplicate":
+			b.Tunnel.Peers = []peerResult{a.Peers[0], a.Peers[0]}
 		case "unknown":
 			b.Web = ""
 		}
@@ -147,9 +153,9 @@ func TestLiveAssurance(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 12*time.Second)
 	defer cancel()
-	r := checkTunnel(ctx, nil)
+	r := checkTunnel(ctx, nil, settings{})
 	web, failed := systemWeb(ctx, defaults())
-	t.Log(web, r.State, r.Beijing)
+	t.Log(web, r.State, r.Relays)
 	for _, p := range r.Peers {
 		t.Log(p.Path)
 	}

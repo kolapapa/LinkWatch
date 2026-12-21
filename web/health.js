@@ -160,8 +160,14 @@ const healthCenter = (() => {
   function paint() {
     const usage = page === "usage";
     $("usage").hidden = $("budgetEdit").hidden = !usage;
-    $("healthContent").hidden = usage;
-    $("exportHealth").hidden = usage || page === "calendar" || page === "week";
+    const service = page === "services";
+    $("services").hidden = !service;
+    $("check").hidden = service || page === "events";
+    $("returnEvents").hidden = page !== "events";
+    document.querySelector(".healthNav .segment").hidden = page === "events";
+    $("healthContent").hidden = usage || service;
+    $("exportHealth").hidden = usage || service || page === "calendar" || page === "week";
+    if (service) { insights.pause(); return serviceView.refresh(); }
     if (usage) {
       insights.pause();
       return usageView.refresh();
@@ -192,6 +198,7 @@ const healthCenter = (() => {
   async function refresh() {
     if ($("health").hidden) return;
     if (page === "usage") return usageView.refresh();
+    if (page === "services") return serviceView.refresh();
     const id = ++revision;
     try {
       const result = await call("Health");
@@ -207,6 +214,7 @@ const healthCenter = (() => {
       const b = e.target.closest("button");
       if (!b) return;
       const d = b.dataset;
+      if (d.jump === 'events') return replay();
       if (d.health || d.jump) show(d.health || d.jump);
       if (d.examine !== undefined) $("check").click();
       if (d.day) {
@@ -239,5 +247,17 @@ const healthCenter = (() => {
         );
     };
   });
-  return { refresh, show };
+  async function replay(at) {
+    document.querySelector('nav [data-tab=health]').click();
+    all('nav button').forEach(b => b.classList.toggle('selected', b.dataset.tab === 'log'));
+    $('pageTitle').textContent = '事件中心 · 故障复盘';
+    selected = 0; limit = 30; show('events');
+    await refresh();
+    if (at && page === 'events') {
+      const match = report?.Events?.find(x => at >= x.Start && at <= x.End);
+      if (match) { selected = match.Start; paint(); }
+      else toast('该轮没有对应的故障复盘');
+    }
+  }
+  return { refresh, show, replay, replaying: () => page === 'events' };
 })();

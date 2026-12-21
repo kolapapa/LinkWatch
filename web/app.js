@@ -118,7 +118,7 @@ function details(c) {
           (protocol !== "DNS" && x.DNS ? ` · DNS ${x.DNS} ms` : "") +
           (x.Resolver > 1 ? ` · 已试 ${x.Resolver} 个解析器` : "") +
           (x.AddressTry > 1 ? " · 已试第二地址" : "") +
-          (x.TLSProof ? " · 近期地址 TLS 复核通过" : "");
+          (x.TLSProof ? " · TLS 复核通过" : "");
         const legacy = !x.Protocol
           ? x.Ping
             ? " · Ping " + x.Ping + " ms"
@@ -137,14 +137,14 @@ function panel(k, name) {
     active = !!l.Device && l.Device === state.Net.Default,
     lat = latency(c),
     open = $("d" + k)?.open;
-  const detail = details(c);
+  const detail = probeDetails(c);
   const stale =
     c.At &&
     c.State !== "absent" &&
     (!state.Config.Monitor ||
       Date.now() / 1000 - c.At > Math.max(120, state.Config.Interval + 30));
   return `<article class="panel ${active ? "active" : ""}"><div class="heading">${device(k === "WiFi" ? "router" : "backup")}<h2 title="${esc(name)}">${esc(name)}</h2><span class="dev" title="${esc(l.Name ? "macOS 服务：" + l.Name : "")}">${esc(l.Device)}</span><div class="space"></div><span class="badge">${active ? "默认出口" : k === "USB" ? "备用" : "首选"}</span></div>
-<div class="signal">${dot(c)}${stale ? "上次 · " : ""}${labels[c.State] || (l.IP ? "已连接" : "未连接")}<small>${lat ? lat + " ms · 主检测" : !c.State && l.IP ? "尚未探测" : ""}</small></div><small>${l.IP ? `网关 ${esc(l.Gateway || "—")} · DNS ${esc(l.DNS || "—")}` : k === "USB" ? (l.Name ? "等待该网络服务获得 IPv4 地址" : "未找到可用的备用线路，可在偏好设置中指定") : "等待 Wi-Fi 分配 IPv4 地址"}</small>
+<div class="signal">${dot(c)}${stale ? "上次 · " : ""}${labels[c.State] || (l.IP ? "已连接" : "未连接")}<small>${lat ? lat + " ms · 主检测均值" : !c.State && l.IP ? "尚未探测" : ""}</small></div><small>${l.IP ? `网关 ${esc(l.Gateway || "—")} · DNS ${esc(l.DNS || "—")}` : k === "USB" ? (l.Name ? "等待该网络服务获得 IPv4 地址" : "未找到可用的备用线路，可在偏好设置中指定") : "等待 Wi-Fi 分配 IPv4 地址"}</small>
 ${detail ? `<details id="d${k}" ${open ? "open" : ""}><summary>${when(c.At, true)} · 探测详情</summary>${detail}</details>` : `<p>${l.IP ? "点击「立即诊断」检测网络" : "未发送探测请求"}</p>`}</article>`;
 }
 function trend() {
@@ -283,7 +283,7 @@ function history() {
           .filter((k) => r[k].State)
           .map(
             (k) =>
-              `<strong>${k === "WiFi" ? "Wi-Fi" : "备用线路"} · ${labels[r[k].State] || "—"}</strong>${details(r[k])}`,
+              `<strong>${k === "WiFi" ? "Wi-Fi" : "备用线路"} · ${labels[r[k].State] || "—"}</strong>${probeDetails(r[k],r)}`,
           )
           .join("")}</div></details>`;
       })
@@ -317,7 +317,7 @@ function renderAssurance(s) {
   $("muteReminder").disabled = s.MutedUntil > now;
   $("muteReminder").textContent = s.MutedUntil > now ? "提醒已静默" : "静默 1 小时";
   $("tunnelStatus").textContent = s.Config.TunnelWatch
-    ? ["Tailscale", t.State || "等待检测", t.Beijing && `北京 DERP ${t.Beijing}`, r.Repair].filter(Boolean).join("  ·  ") : "";
+    ? ["Tailscale", t.State || "等待检测", t.Relays && `DERP ${t.Relays}`, r.Repair].filter(Boolean).join("  ·  ") : "";
   $("peerResults").replaceChildren(...(t.Peers || []).map(p => {
     const el = document.createElement("span");
     el.textContent = `${p.OK ? "✓" : "!"} ${p.Name}  ${p.Path}`;
@@ -344,7 +344,9 @@ function render() {
           : "自动切换"
         : "仅观察";
   tick();
-  $("updated").textContent = $("services").hidden
+  document.querySelector('nav [data-tab="tunnel"]').hidden = !!c.HideTunnel;
+  if (!$('health').hidden && !$('services').hidden) $('check').hidden = true;
+  $("updated").textContent = $("services").hidden || $("health").hidden
     ? s.Message + (s.Updated ? " · " + when(s.Updated, true) : "")
     : "HTTPS 响应耗时 · 包含 DNS 解析与 TLS 握手";
   // Scheduled rounds run in the background; only a manual check owns the button.
@@ -387,8 +389,8 @@ function render() {
       busy || (s.Owned && ["allowSplitVPN", "allowLocalProxy"].includes(k));
   });
   $("recent").innerHTML =
-    rows.slice(0, 4).map(compact).join("") ||
-    '<div class="emptyrow">完成首次巡检后，这里会显示真实记录</div>';
+    rows.filter(r => r.Action || r.Kind === "手动").slice(0, 4).map(compact).join("") ||
+    '<div class="emptyrow">近期没有切换或异常事件</div>';
   trend();
   history();
 }
@@ -410,7 +412,7 @@ async function refresh() {
         .concat(rows.filter((r) => r.At < since && r.At >= cutoff));
       render();
       healthCenter.refresh();
-      serviceView.refresh();
+      networkView.refresh();
     }
   } catch (err) {
     toast(String(err));
@@ -442,8 +444,10 @@ all("[data-tab]").forEach(
         document.querySelector("nav .selected").textContent;
       document.querySelector("main").scrollTop = 0;
       $("ruleTools").hidden = t !== "settings";
-      $("check").hidden = t === "settings" || t === "services";
-      if (t === "services") serviceView.refresh();
+      $("check").hidden = t === "settings" || t === "tunnel";
+      if (t === "health" && healthCenter.replaying()) healthCenter.show("exam");
+      if (t === "tunnel") networkView.load();
+      if (t === "log") networkView.refresh();
       if (state) render();
       if (t === "health") healthCenter.refresh();
     }),

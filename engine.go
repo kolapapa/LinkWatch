@@ -36,6 +36,9 @@ type snapshot struct {
 	Mac, Version                 string
 }
 type engine struct {
+	pingHistory                         map[string][]pingSample
+	tunnelPreview                       *tunnelPanel
+	events                              eventLog
 	live                                bool
 	verify                              verifier
 	since, reminded, mutedUntil, deepAt int64
@@ -94,6 +97,7 @@ func openEngine(sw switcher) (*engine, error) {
 	if err := e.history.load(time.Now()); err != nil {
 		return nil, errors.Join(recovery, err)
 	}
+	e.loadEvents()
 	if err := e.history.calendarWarning; err != nil {
 		e.view.Warning = strings.TrimSpace(e.view.Warning + " 健康日历加载不完整：" + err.Error())
 	}
@@ -145,6 +149,9 @@ func (e *engine) publish(s snapshot) {
 func (e *engine) record(v *snapshot, r record) {
 	if err := e.history.append(r); err != nil {
 		v.Warning = "无法写入历史：" + err.Error()
+	}
+	if e.events.observe(r) {
+		e.saveEvents(v)
 	}
 	if r.Action != "" && e.cfg.Notify && e.notify != nil {
 		go e.notify(r.Action + " · " + r.Note)
@@ -395,13 +402,15 @@ func (e *engine) configure(key string, val int) error {
 	on := val == 1
 	v := e.state()
 	switch key {
-	case "autoUpdate", "notify", "trayMode", "theme", "tunnelWatch", "tunnelRepair":
+	case "autoUpdate", "notify", "trayMode", "theme", "tunnelWatch", "tunnelRepair", "hideTunnel":
 		switch key {
 		case "theme":
 			if val < themeAurora || val > themeApricot {
 				return errors.New("未知界面主题")
 			}
 			cfg.Theme = val
+		case "hideTunnel":
+			cfg.HideTunnel = on
 		case "tunnelWatch":
 			cfg.TunnelWatch = on
 			if !on {

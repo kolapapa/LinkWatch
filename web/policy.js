@@ -174,8 +174,6 @@ window.policyEditor = (() => {
     factory,
     selected = "fail",
     actual = false,
-    historical = false,
-    comparisonId = 0,
     scene = "outage",
     custom = false,
     rounds = [],
@@ -356,23 +354,23 @@ window.policyEditor = (() => {
     $("useDefaults").disabled = saving || equal(draft, factory);
     $("actualMode").disabled = dirty();
     $("actualMode").title = dirty() ? "请先保存或撤销草稿" : "";
-    $("previewMode").classList.toggle("selected", !actual && !historical);
-    $("historyMode").classList.toggle("selected", historical);
-    $("settings").classList.toggle("historical", historical);
-    $("backtest").hidden = !historical;
-    $("recalculate").disabled = saving;
-    for (const b of all("[data-policy-preset]")) b.disabled = saving;
+    $("previewMode").classList.toggle("selected", !actual);
+    $("presets").hidden = actual;
+    for (const b of all("[data-policy-preset]")) {
+      b.disabled = saving;
+      const active = !draft.FailWindow && !draft.RecoveryWindow && b.dataset.policyPreset === [draft.Failures,draft.BackupRounds,draft.Recoveries].join(",");
+      b.setAttribute("aria-pressed", String(active));
+    }
+    $("presetNote").textContent = `故障 ${draft.Failures} 轮 · 验证 ${draft.BackupRounds} 轮 · 恢复 ${draft.Recoveries} 轮${dirty() ? " · 待保存" : ""}`;
     $("actualMode").classList.toggle("selected", actual);
     $("editTargets").textContent = `检测目标与协议 · ${voters(draft)} 项${draft.CriticalTCP ? " + TCP" : ""}`;
-    $("editTargets").title = draft.CriticalTCP ? "已启用关键服务保护。模拟推演假设端口可达，历史回测只使用匹配的实测结果。" : "";
+    $("editTargets").title = draft.CriticalTCP ? "已启用关键服务保护。模拟推演假设端口可达。" : "";
     $("editTargets").disabled = $("editRounds").disabled = saving;
     if (!$("settings").hidden)
-      $("updated").textContent = historical
-        ? "仅读取定时巡检 · 预设载入草稿后需另行保存"
-        : actual
+      $("updated").textContent = actual
           ? `真实出口：${s.Route} · 定时巡检${s.Config.Monitor ? "已开启" : "已暂停"}`
           : "假设已开启自动切换 · 只做模拟，不发送探测请求";
-    $("simulator").hidden = actual || historical;
+    $("simulator").hidden = actual;
     $("liveSummary").hidden = !actual;
     const onBackup = actual
       ? s.Owned || (!!s.Net.USB.Device && s.Net.Default === s.Net.USB.Device)
@@ -530,40 +528,15 @@ window.policyEditor = (() => {
       }
     }
   }
-  async function compareHistory() {
-    const id = ++comparisonId;
-    $("comparison").textContent = "正在读取本地记录…";
-    try {
-      const c = await call("Backtest", draft);
-      if (!historical || id !== comparisonId) return;
-      const cadence = (hits, window) => (window ? `${hits}/${window}` : hits);
-      const row = (s, i) => {
-        const p = s.Rules;
-        const desc = `${cadence(p.Failures, p.FailWindow)} · ${p.BackupRounds} · ${cadence(p.Recoveries, p.RecoveryWindow)}`;
-        const max = Math.max(1, ...c.Results.map((x) => x.Takes));
-        return `<div class="btRow"><div><b>${esc(s.Name)}</b><small>${desc}</small></div><span>${s.Used} / ${c.Total}</span><span>${s.Skipped} / ${s.Missing}</span><span>${s.Protected}</span><span class="btTake" title="最近触发 ${when(s.LastTake, true)}">${s.Used ? s.Takes : "—"}<em style="width:${(s.Takes / max) * 100}%"></em></span><span>${s.Used ? s.Restores : "—"}</span>${i >= 2 ? `<button class="outline" data-policy-preset="${i}">载入草稿</button>` : "<small>参考</small>"}</div>`;
-      };
-      $("comparison").innerHTML =
-        `<div class="btIntro">${c.Total ? `共 ${c.Total} 轮定时巡检 · 实际接管 ${c.Actual} 次` : "还没有定时巡检，仍可选择预设"}<small>下列次数为模拟结果</small></div><div class="btRow btLabels"><span>策略</span><span>采用 / 总轮</span><span>跳过 / 缺测</span><span>受保护</span><span>接管</span><span>恢复</span><span>预设</span></div>${c.Results.map(row).join("")}<small>策略下方依次为故障、备用验证、恢复轮数。预设仅调整这三项，改用连续轮次，保留其他草稿设置。</small>`;
-      for (const button of all("[data-policy-preset]"))
-        button.onclick = () => {
-          if (saving || id !== comparisonId) return;
-          replace(c.Results[Number(button.dataset.policyPreset)].Rules);
-        };
-    } catch (err) {
-      if (id === comparisonId) $("comparison").textContent = String(err);
-    }
+  for (const button of all("[data-policy-preset]")) {
+    button.onclick = () => {
+      if (saving || !draft) return;
+      const [Failures,BackupRounds,Recoveries] = button.dataset.policyPreset.split(",").map(Number);
+      replace({...draft,Failures,BackupRounds,Recoveries,FailWindow:0,RecoveryWindow:0});
+    };
   }
-  $("historyMode").onclick = () => {
-    historical = true;
-    actual = false;
-    paint();
-    compareHistory();
-  };
-  $("recalculate").onclick = compareHistory;
   function replace(p) {
     draft = { ...p };
-    if (historical) compareHistory();
     actual = false;
     const n = voters(draft);
     if (!custom) preset(scene);
@@ -625,7 +598,6 @@ window.policyEditor = (() => {
     try {
       await call("SaveRules", pending, base);
       base = pending;
-      if (historical) compareHistory();
       toast("策略已保存 · 未更改自动切换开关");
       await refresh();
     } catch (err) {
@@ -647,12 +619,10 @@ window.policyEditor = (() => {
     if (factory) replace(factory);
   };
   $("actualMode").onclick = () => {
-    historical = false;
     actual = true;
     paint();
   };
   $("previewMode").onclick = () => {
-    historical = false;
     actual = false;
     paint();
   };

@@ -1,0 +1,305 @@
+#links {
+  align-items: start;
+}
+.tsMonitored {
+  padding-top: 10px;
+  margin-top: 8px;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.tsMonitored div {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tsMonitored span {
+  margin-top: 6px;
+  padding: 6px 10px;
+  font-size: 12px;
+  background: var(--bg);
+  border-radius: 8px;
+}
+#tunnel article,
+#eventStream,
+#rawLog {
+  margin-top: 16px;
+}
+#tunnel .bar,
+#log .bar,
+#presets,
+.ruleHeading {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#presets {
+  padding: 12px 0 0;
+}
+#presets button {
+  font-size: 12px;
+  border-radius: 8px;
+  padding: 6px 10px;
+  background: var(--bg);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+#presets button[aria-pressed="true"] {
+  color: var(--fg);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--card));
+}
+#tsSummary {
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--accent) 8%, var(--card)),
+    var(--card) 70%
+  );
+}
+.tsNumbers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 20px 0 15px;
+}
+.tsNumbers div {
+  padding: 0 16px;
+  border-left: 1px solid var(--line);
+}
+.tsNumbers div:first-child {
+  border: 0;
+  padding-left: 0;
+}
+.tsNumbers strong {
+  display: block;
+  font-size: 25px;
+  letter-spacing: -0.03em;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+#tsBody p,
+.tsHint,
+#tsFeedback,
+.eventItem p {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.65;
+}
+.tsRow {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1.2fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+}
+.tsStar {
+  color: var(--muted);
+  background: none;
+  font-size: 21px;
+  padding: 0;
+}
+.tsStar[aria-pressed="true"],
+#tsBody .tsWarning {
+  color: var(--gold);
+}
+.tsRow small {
+  display: block;
+  margin-top: 4px;
+}
+.tsActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.tsActions button {
+  font-size: 12px;
+}
+.tsFact {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  gap: 12px;
+}
+#eventStream h2 {
+  margin-right: 12px;
+}
+.eventItem {
+  border-bottom: 1px solid var(--line);
+}
+.eventItem:last-child {
+  border: 0;
+}
+.eventItem summary {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr) minmax(72px, 18%);
+  align-items: center;
+  gap: 12px;
+  padding: 16px 0;
+  font-size: 13px;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.eventItem summary span {
+  text-align: right;
+  color: var(--muted);
+}
+.eventItem summary::marker,
+.eventItem summary::-webkit-details-marker {
+  display: none;
+}
+.eventItem summary b::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 10px;
+  background: var(--gold);
+}
+.eventItem[data-type="switch"] summary b::before {
+  background: var(--accent);
+}
+.eventItem[data-type="tunnel"] summary b::before {
+  background: #659fee;
+}
+.eventItem > div {
+  padding: 0 0 14px 128px;
+  overflow-wrap: anywhere;
+}
+.eventItem p {
+  margin: 0 0 8px;
+}
+#rawLog > summary {
+  padding: 14px 0;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+.probeDetail {
+  margin: 12px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.phaseTop,
+.probeGroup summary,
+.probeGroup > div {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.phaseTop strong {
+  font-size: 13px;
+  min-width: 0;
+  margin-right: auto;
+}
+.phaseTop b {
+  white-space: nowrap;
+}
+.phaseTop [data-failed="true"] {
+  color: var(--gold);
+}
+.phaseRow {
+  margin-top: 14px;
+}
+.phaseBar {
+  height: 7px;
+  display: flex;
+  background: var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+  margin: 6px 0;
+}
+.phaseBar i {
+  height: 100%;
+  min-width: 1px;
+}
+.phaseLabels {
+  display: flex;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--muted);
+}
+.phaseLabels i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  margin-right: 4px;
+}
+.ph0 {
+  background: #47b99a;
+}
+.ph1 {
+  background: #528fea;
+}
+.ph2 {
+  background: #a286e2;
+}
+.ph3 {
+  background: #e2a247;
+}
+.phTotal {
+  background: var(--muted);
+}
+.auxCaption {
+  margin: 16px 0 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+.probeGroup > div {
+  padding: 4px 0;
+  font-size: 12px;
+}
+.probeGroup summary {
+  font-size: 13px;
+  cursor: pointer;
+}
+.probeGroup summary::before {
+  content: "›";
+}
+.probeGroup[open] summary::before {
+  content: "⌄";
+}
+.probeGroup summary span {
+  margin-left: auto;
+}
+.probeDetail > small {
+  display: block;
+  margin-top: 10px;
+}
+@media (max-width: 960px) {
+  .ruleHeading {
+    gap: 6px;
+  }
+  .ruleHeading .segment button,
+  .ruleHeading button.outline {
+    font-size: 12px;
+    padding: 6px 9px;
+  }
+  .tsRow {
+    gap: 7px;
+  }
+  .tsActions {
+    max-width: 162px;
+  }
+  .eventItem > div {
+    padding-left: 0;
+  }
+  .tsNumbers strong {
+    font-size: 21px;
+  }
+}

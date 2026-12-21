@@ -104,6 +104,11 @@ func (d *Desk) Clear() error {
 	if err := e.history.clear(); err != nil {
 		return err
 	}
+	if err := os.Remove(e.eventsPath()); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	e.events = eventLog{}
+	e.pingHistory = nil
 	if err := e.clearUsage(); err != nil {
 		return err
 	}

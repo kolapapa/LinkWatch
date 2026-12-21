@@ -77,6 +77,7 @@ func seedHealthHistory(e *engine) int64 {
 	a := &e.history
 	a.rows = append(records, a.rows...)
 	for _, r := range records {
+		e.events.observe(r)
 		a.days.add(r)
 	}
 	for i := 1; i < 83; i++ {

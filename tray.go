@@ -39,7 +39,7 @@ func (p *Panel) Toggle() {
 
 func (p *Panel) Open(tab string) error {
 	switch tab {
-	case "home", "settings", "prefs", "log", "updates":
+	case "home", "settings", "prefs", "log", "updates", "tunnel":
 	default:
 		return errors.New("未知页面")
 	}

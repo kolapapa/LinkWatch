@@ -16,7 +16,8 @@
     <link rel="stylesheet" href="dashboard.css" />
     <link rel="stylesheet" href="health.css" />
     <link rel="stylesheet" href="usage.css" />
-    <link rel="stylesheet" href="backtest.css" />
+    <link rel="stylesheet" href="network.css" />
+    <link rel="stylesheet" href="constellation.css" />
     <link rel="stylesheet" href="insights.css" />
     <link rel="stylesheet" href="services.css" />
   </head>
@@ -37,9 +38,9 @@
       <nav>
         <button data-tab="home" class="selected">
           <i data-icon="home"></i>网络概览</button
+        ><button data-tab="tunnel"><i data-icon="globe"></i>Tailscale</button
         ><button data-tab="health"><i data-icon="pulse"></i>健康中心</button
-        ><button data-tab="services"><i data-icon="globe"></i>服务监控</button
-        ><button data-tab="log"><i data-icon="history"></i>连接历史</button
+        ><button data-tab="log"><i data-icon="history"></i>事件中心</button
         ><button data-tab="settings"><i data-icon="flow"></i>切换策略</button
         ><button data-tab="prefs"><i data-icon="settings"></i>偏好设置</button>
       </nav>
@@ -181,12 +182,32 @@
           <div class="heading">
             <h2>最近动态</h2>
             <div class="space"></div>
-            <button data-tab="log" class="text">全部记录 →</button>
+            <button data-tab="log" class="text">全部事件 →</button>
           </div>
           <div id="recent"></div>
         </article>
       </section>
-      <section id="services" hidden>
+      <section id="tunnel" hidden>
+        <div class="bar"><div class="segment" id="tunnelTabs"><button data-view="map" class="selected">网络星图</button><button data-view="devices">设备</button><button data-view="regions">中继节点</button><button data-view="diagnostics">网络诊断</button></div><div class="space"></div><button class="outline" id="reloadTunnel">刷新状态</button></div>
+        <div id="tsBody"></div>
+        <article id="tsSummary"></article>
+        <small id="tsFeedback" role="status"></small>
+      </section>
+      <section id="health" hidden>
+        <div class="heading healthNav">
+          <button class="text" id="returnEvents" data-tab="log" hidden>← 返回事件中心</button>
+          <div class="segment" role="group" aria-label="健康中心视图">
+            <button data-health="exam" class="selected" aria-pressed="true">网络体检</button>
+            <button data-health="services" aria-pressed="false">服务监控</button>
+            <button data-health="calendar" aria-pressed="false">健康日历</button>
+            <button data-health="usage" aria-pressed="false">备用流量</button>
+            <button data-health="week" aria-pressed="false">网络周报</button>
+          </div>
+          <div class="space"></div>
+          <button class="outline" id="budgetEdit" hidden aria-expanded="false">设置预算</button>
+          <button class="outline" id="exportHealth" disabled>导出脱敏报告</button>
+        </div>
+        <div id="services" hidden>
         <div class="heading svcTools">
           <button id="svcAuto" disabled role="switch" aria-label="定时检测服务" aria-checked="false"></button>
           <span id="svcSchedule"></span><div class="space"></div>
@@ -203,19 +224,6 @@
         </article>
         <div id="svcResults" aria-live="polite"></div>
         <p class="svcNote">趋势从左到右展示本次运行最近 24 轮 Wi-Fi 样本。开启系统通知后，连续两轮定时异常和恢复时提醒。</p>
-      </section>
-      <section id="health" hidden>
-        <div class="heading healthNav">
-          <div class="segment" role="group" aria-label="健康中心视图">
-            <button data-health="exam" class="selected" aria-pressed="true">网络体检</button>
-            <button data-health="events" aria-pressed="false">故障复盘</button>
-            <button data-health="calendar" aria-pressed="false">健康日历</button>
-            <button data-health="usage" aria-pressed="false">备用流量</button>
-            <button data-health="week" aria-pressed="false">网络周报</button>
-          </div>
-          <div class="space"></div>
-          <button class="outline" id="budgetEdit" hidden aria-expanded="false">设置预算</button>
-          <button class="outline" id="exportHealth" disabled>导出脱敏报告</button>
         </div>
         <div id="healthContent" aria-live="polite">正在读取本地记录…</div>
         <div id="usage" hidden>
@@ -233,6 +241,9 @@
         </div>
       </section>
       <section id="log" hidden>
+        <div class="bar"><div id="eventFilters" class="segment"><button class="selected" data-kind="all">全部事件</button><button data-kind="switch">出口切换</button><button data-kind="network">网络异常</button><button data-kind="tunnel">连接复查</button></div><div class="space"></div><button class="outline" id="replayEvents">故障复盘</button></div>
+        <article id="eventStream"></article>
+        <details id="rawLog"><summary>高级诊断 · 近 7 天原始巡检与 CSV</summary>
         <div class="bar">
           <div id="filters" class="segment">
             <button class="selected" data-filter="all">全部</button
@@ -266,25 +277,20 @@
             ><button id="next" class="outline">下一页</button>
           </div>
         </article>
+        </details>
       </section>
       <section id="settings" inert hidden>
         <article id="ruleCard">
           <div class="heading ruleHeading">
             <div class="segment">
               <button id="previewMode" class="selected">模拟推演</button
-              ><button id="actualMode">最近巡检</button
-              ><button id="historyMode">历史回测</button>
+              ><button id="actualMode">最近巡检</button>
             </div>
             <div class="space"></div>
             <button class="outline" id="editTargets">检测目标与协议</button
             ><button class="outline" id="editRounds">轮次规则</button>
           </div>
-          <div id="backtest" hidden>
-            <div class="heading"><h2>过去 7 天 · 策略对比</h2><div class="space"></div><button id="recalculate" class="text">重新回测</button></div>
-            <div id="comparison" aria-live="polite"></div>
-            <p>按原采样时间假设已开启自动切换。未补测新目标，也不模拟间隔、超时、系统写入和切换后的网络变化。样本不足时，次数偏少。</p>
-            <details><summary>哪些轮次无法回测？</summary><p>未连接以外的未知结果、主检测目标不匹配、缺少判断记录或实际操作失败会跳过。需要验证备用但缺少完整证据时单独计入缺测。采样中断、设置或系统事件会重新开始计算。历史保护条件仍然有效。</p></details>
-          </div>
+          <div id="presets" class="heading"><small>策略预设</small><button data-policy-preset="1,1,2">快速响应</button><button data-policy-preset="2,1,2">均衡</button><button data-policy-preset="3,2,3">稳健</button><small id="presetNote">载入草稿，保存后生效</small></div>
           <div class="editor">
             <div id="flow" role="group" aria-label="切换逻辑图"></div>
             <div id="inspector"></div>
@@ -449,7 +455,10 @@
             ></button>
           </div>
           <div class="row">
-            <div>Tailscale 连通性<small>跟随默认出口，每 5 分钟及切网后检测北京中继 TCP 和最多 3 台近期在线设备。中继可用即视为连通，不干预选路。</small></div>
+            <div>隐藏 Tailscale 页面<small>只隐藏导航入口，后台检测由下方开关控制。</small></div><button role="switch" data-setting="hideTunnel" aria-label="隐藏 Tailscale 页面"></button>
+          </div>
+          <div class="row">
+            <div>Tailscale 连通性<small>每 5 分钟及切网后复查收藏的设备和中继。未收藏时检查近期在线设备及当前首选中继。结果不干预选路。</small></div>
             <button role="switch" data-setting="tunnelWatch" aria-label="Tailscale 连通性"></button>
           </div>
           <div class="row">
@@ -620,6 +629,8 @@
     <script src="app.js"></script>
     <script src="usage.js"></script>
     <script src="services.js"></script>
+    <script src="constellation.js"></script>
+    <script src="network.js"></script>
     <script src="targets.js"></script>
     <script src="policy.js"></script>
   </body>

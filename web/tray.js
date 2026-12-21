@@ -182,8 +182,13 @@ function render(s) {
   $("check").textContent = action("check").disabled ? "诊断中…" : "立即诊断";
   for (const key of ["monitor", "auto"]) action(key).disabled = !!pending;
   const tunnel = s.Verify.Tunnel;
-  const summary = s.Config.TunnelWatch && tunnel.State ? `Tailscale ${tunnel.State} · 北京 ${tunnel.Beijing || "—"}` : "";
-  notice(s.Warning || s.NoticeError || detail || (c.Monitor && showGuard(s) && n.Guard) || (s.Verify.WebFailed && "当前出口 HTTPS 复查失败") || summary);
+  const summary = s.Config.TunnelWatch && tunnel.State ? `Tailscale ${tunnel.State} · ${tunnel.Relays || "—"}` : "";
+  const alert = s.Warning || s.NoticeError || detail || (c.Monitor && showGuard(s) && n.Guard) || (s.Verify.WebFailed && "当前出口 HTTPS 复查失败");
+  notice(alert || summary);
+  const shortcut = !alert && !!summary && !s.Config.HideTunnel;
+  $("notice").style.cursor = shortcut ? 'pointer' : '';
+  $("notice").title = shortcut ? '打开 Tailscale' : '';
+  if (shortcut) $("notice").dataset.act = 'tunnel'; else delete $("notice").dataset.act;
 }
 function latencyBand(ms) {
   if (ms > 500) return "severe";

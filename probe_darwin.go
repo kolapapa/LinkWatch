@@ -33,6 +33,9 @@ const (
 )
 
 type result struct {
+	TCPus               int64 `json:",omitempty"`
+	TLSus               int64 `json:",omitempty"`
+	WaitUs              int64 `json:",omitempty"`
 	diagnosticIP        string
 	Site, Protocol      string
 	DNS, Ping, MS, Code int
@@ -260,7 +263,15 @@ func webRequest(ctx context.Context, l link, t Target, r result, host, ip string
 		port = ":80"
 	}
 	// Dial the scoped DNS result without replacing the Host header or TLS name.
-	tr := &http.Transport{DisableKeepAlives: true, MaxResponseHeaderBytes: 65536, DialContext: func(_ context.Context, _, _ string) (net.Conn, error) { return bound(ctx, l, "tcp4", ip+port) }}
+	var tcpUS atomic.Int64
+	tr := &http.Transport{DisableKeepAlives: true, MaxResponseHeaderBytes: 65536, DialContext: func(_ context.Context, _, _ string) (net.Conn, error) {
+		t := time.Now()
+		conn, err := bound(ctx, l, "tcp4", ip+port)
+		if err == nil {
+			tcpUS.Store(max(1, time.Since(t).Microseconds()))
+		}
+		return conn, err
+	}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodHead, strings.ToLower(t.Protocol)+"://"+t.Address, nil)
 	if err != nil {
 		r.Unsafe = true
@@ -269,9 +280,31 @@ func webRequest(ctx context.Context, l link, t Target, r result, host, ip string
 	}
 	req.Header.Set("User-Agent", "LinkWatch/0.3 (macOS; connectivity check)")
 	var phase atomic.Int32
-	trace := &httptrace.ClientTrace{TLSHandshakeStart: func() { phase.Store(1) }, GotConn: func(httptrace.GotConnInfo) { phase.Store(2) }}
+	var tlsStart, tlsUS, written, waitUS atomic.Int64
+	mark := func() int64 { return time.Since(start).Microseconds() + 1 }
+	finish := func(t0, duration *atomic.Int64) {
+		if t := t0.Load(); t > 0 {
+			duration.Store(max(1, mark()-t))
+		}
+	}
+	trace := &httptrace.ClientTrace{
+		TLSHandshakeStart: func() { phase.Store(1); tlsStart.Store(mark()) },
+		TLSHandshakeDone: func(_ tls.ConnectionState, err error) {
+			if err == nil {
+				finish(&tlsStart, &tlsUS)
+			}
+		},
+		GotConn: func(httptrace.GotConnInfo) { phase.Store(2) },
+		WroteRequest: func(info httptrace.WroteRequestInfo) {
+			if info.Err == nil {
+				written.Store(mark())
+			}
+		},
+		GotFirstResponseByte: func() { finish(&written, &waitUS) },
+	}
 	req = req.WithContext(httptrace.WithClientTrace(req.Context(), trace))
 	resp, err := tr.RoundTrip(req)
+	r.TCPus, r.TLSus, r.WaitUs = tcpUS.Load(), tlsUS.Load(), waitUS.Load()
 	if err != nil {
 		var cert *tls.CertificateVerificationError
 		switch {

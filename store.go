@@ -24,6 +24,9 @@ const (
 )
 
 type settings struct {
+	PinnedPeers                    []string `json:",omitempty"`
+	PinnedRegions                  []string `json:",omitempty"`
+	HideTunnel                     bool     `json:",omitempty"`
 	TunnelWatch, TunnelRepair      bool
 	Budget                         budget
 	Watch                          servicePlan

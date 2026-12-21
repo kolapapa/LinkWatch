@@ -43,6 +43,10 @@ func TestMain(m *testing.M) {
 	if err != nil {
 		panic(err)
 	}
+	e.tunnelPreview = &tunnelPanel{At: time.Now().Unix(), State: "Running", Home: "bj", Devices: []tunnelDevice{{ID: "d1", Name: "工作站", OS: "macOS", IP: "100.64.0.8", Online: true, Active: true, Path: "直连"}, {ID: "d2", Name: "随身手机", OS: "Android", IP: "100.64.0.9", Online: true, Active: true, Path: "中继 bj"}, {ID: "d3", Name: "家用服务器", OS: "Linux", IP: "100.64.0.11", Path: "离线"}}, Regions: []region{{Name: "Beijing", Code: "bj", Source: "自定义地址", Nodes: []string{"example.org:8443"}}, {Name: "Hong Kong", Code: "hkg", Source: "官方域名", Nodes: []string{"example.org:443"}}}}
+	for i := range 60 {
+		e.tunnelPreview.Devices[0].Samples = append(e.tunnelPreview.Devices[0].Samples, pingSample{At: time.Now().Unix() - int64(59-i)*300, US: int64(10000 + i*1737%6300 + 22000/(1+(i-34)*(i-34))), Path: "直连"})
+	}
 	e.sw.apply = func([]service, []service) error { panic("unexpected network mutation in UI test") }
 	ok := make(chan bool, 1)
 	mygo.App.SetName("LinkWatch Test")
@@ -110,7 +114,7 @@ func TestMain(m *testing.M) {
 			w.Show()
 			w.Focus()
 			if path := os.Getenv("LINKWATCH_VERIFY_SCREENSHOT"); path != "" {
-				eval(`window.testAssurance=()=>renderAssurance({...state,Config:{...state.Config,TunnelWatch:true,Monitor:true},Route:'Wi-Fi',Verify:{At:Math.floor(Date.now()/1000),Busy:false,Web:'HTTPS 3/3',Tunnel:{State:'2/2 台可达',Beijing:'TCP 38 ms',Peers:[{Name:'工作站',OK:true,Path:'直连 · 9ms'},{Name:'手机',OK:true,Path:'中继 bj · 45ms'}]}}});testAssurance()`)
+				eval(`window.testAssurance=()=>renderAssurance({...state,Config:{...state.Config,TunnelWatch:true,Monitor:true},Route:'Wi-Fi',Verify:{At:Math.floor(Date.now()/1000),Busy:false,Web:'HTTPS 3/3',Tunnel:{State:'2/2 台可达',Relays:'bj · 38 ms',Peers:[{Name:'工作站',OK:true,Path:'直连 · 9ms'},{Name:'手机',OK:true,Path:'中继 bj · 45ms'}]}}});testAssurance()`)
 				if !wait(`$('peerResults').children.length===2 && !$('assurance').hidden && $('home').scrollWidth<=$('home').clientWidth+1`) {
 					return
 				}
@@ -169,12 +173,20 @@ func TestMain(m *testing.M) {
 				data, err := window.CapturePage()
 				return err == nil && os.WriteFile(filepath.Join(dir, name+".png"), data, 0600) == nil
 			}
+			eval(`$('dWiFi').open=true;if($('dUSB'))$('dUSB').open=true;$('dWiFi').scrollIntoView({block:'center'})`)
+			if !wait(`!!document.querySelector('#dWiFi .phaseRow')`) || !screenshot(w, "probe-detail") {
+				return
+			}
+			eval(`$('dWiFi').open=false;if($('dUSB'))$('dUSB').open=false;document.querySelector('main').scrollTop=0`)
+			if !wait(`probeDetails({Results:[{Protocol:'HTTPS',Site:'example.org',MS:20,Code:200}]}).includes('未记录连接分段') && !probeDetails({Results:[{Protocol:'HTTPS',Site:'example.org',MS:20,Code:200}]}).includes('TLS 0 ms') && probeDetails({Results:[{Site:'old',MS:10,Ping:3}]}).includes('Ping 3 ms')`) {
+				return
+			}
 			eventButton := fmt.Sprintf(`document.querySelector('[data-event="%d"]')`, seedHealthHistory(e))
 			eval(`rows=[];refresh()`)
 			if !wait(`rows.some(r=>r.Action==='切至备用线路')`) {
 				return
 			}
-			eval(`document.querySelector('nav [data-tab=services]').click()`)
+			eval(`document.querySelector('nav [data-tab=health]').click();document.querySelector('[data-health=services]').click()`)
 			if !wait(`all('[data-host]').length===4 && !$('svcEditor').hidden`) {
 				return
 			}
@@ -195,6 +207,24 @@ func TestMain(m *testing.M) {
 				if !wait(fmt.Sprintf(`!busy && document.documentElement.dataset.theme==='%s' && document.querySelector('[data-choice="%d"]').getAttribute('aria-pressed')==='true'`, themes[id], id)) {
 					return
 				}
+				eval(`document.querySelector('nav [data-tab=tunnel]').click()`)
+				eval(`document.querySelector('[data-view=map]').click()`)
+				if !wait(`all('#tsBody .skyTile').length===3 && !!document.querySelector('.skyChart') && $('tunnel').scrollWidth<=$('tunnel').clientWidth+1`) || !screenshot(w, themes[id]+"-map") {
+					return
+				}
+				eval(`document.querySelector('[data-view=devices]').click();document.querySelector('.skyTile[data-peer=d2]').click()`)
+				if !wait(`document.querySelector('.skySide').innerText.includes('随身手机') && all('.catalog .skyTile').length===3 && $('tunnel').scrollWidth<=$('tunnel').clientWidth+1`) || !screenshot(w, themes[id]+"-devices") {
+					return
+				}
+				eval(`document.querySelector('[data-view=regions]').click()`)
+				if !wait(`all('.tsActions [data-compare]').length===2 && !!document.querySelector('.skyRegion')`) || !screenshot(w, themes[id]+"-regions") {
+					return
+				}
+				eval(`document.querySelector('[data-view=diagnostics]').click()`)
+				if !wait(`!!document.querySelector('[data-netcheck]')`) {
+					return
+				}
+				eval(`document.querySelector('[data-view=map]').click();document.querySelector('.skyTile[data-peer=d1]').click()`)
 				if id == 0 && !screenshot(w, "themes") {
 					return
 				}
@@ -209,7 +239,7 @@ func TestMain(m *testing.M) {
 					}
 					eval(`rows=window.savedSamples;render()`)
 				}
-				eval(`document.querySelector('nav [data-tab=services]').click()`)
+				eval(`document.querySelector('nav [data-tab=health]').click();document.querySelector('[data-health=services]').click()`)
 				if !wait(`all('.svcBars i').length===96 && $('svcResults').innerText.includes('访问受限') && $('svcResults').innerText.includes('快')`) || !screenshot(w, themes[id]+"-services") {
 					return
 				}
@@ -224,12 +254,21 @@ func TestMain(m *testing.M) {
 				if !wait(`all('.healthCard').length===2 && $('healthContent').innerText.includes('独立 DNS 对照') && $('healthContent').innerText.includes('HTTP(S) 已尝试') && !$('exportHealth').disabled && $('check').innerText.includes('体检')`) || !screenshot(w, themes[id]+"-exam") {
 					return
 				}
-				eval(`document.querySelector('[data-health=events]').click()`)
+				eval(`document.querySelector('nav [data-tab=log]').click()`)
+				if !wait(`all('.eventItem').length>0 && !$('rawLog').open`) || !screenshot(w, themes[id]+"-stream") {
+					return
+				}
+				eval(`$('replayEvents').click()`)
 				if !wait(`!!` + eventButton) {
 					return
 				}
 				eval(eventButton + `.click()`)
 				if !wait(`all('.timeline li').length>=4 && $('healthContent').innerText.includes('已恢复') && !!$('roundSlider')`) {
+					return
+				}
+				w.Show()
+				w.Focus()
+				if !wait(`!document.hidden && $('roundSlider').max==='4' && $('roundSlider').value==='0'`) {
 					return
 				}
 				eval(`$('playRound').click()`)
@@ -244,7 +283,7 @@ func TestMain(m *testing.M) {
 				if !wait(`$('roundWiFi').classList.contains('active') && $('playRound').innerText==='重播'`) {
 					return
 				}
-				eval(`$('playRound').click();document.querySelector('[data-health=week]').click()`)
+				eval(`document.querySelector('.timeline details').open=true;$('playRound').click();document.querySelector('nav [data-tab=health]').click();document.querySelector('[data-health=week]').click()`)
 				if !wait(`all('.weekBars button').length===24 && all('.weekBars span').every(s=>s.offsetWidth>5) && document.querySelector('[data-hour="17"] i').offsetHeight>10 && all('.pairScore').length===2 && $('hourReadout').innerText.includes('17:00') && !$('roundBoard')`) || !screenshot(w, themes[id]+"-week") {
 					return
 				}
@@ -256,7 +295,7 @@ func TestMain(m *testing.M) {
 				if !wait(`$('roundSlider').value==='0' && $('playRound').innerText==='播放'`) {
 					return
 				}
-				eval(`document.querySelector('[data-health=usage]').click()`)
+				eval(`document.querySelector('nav [data-tab=health]').click();document.querySelector('[data-health=usage]').click()`)
 				if !wait(`all('#usageBars div').length===14 && all('.quota').length===2 && $('exportHealth').hidden && !$('budgetEdit').hidden && all('#usageChart polyline').length===2`) {
 					return
 				}
@@ -267,6 +306,11 @@ func TestMain(m *testing.M) {
 					}
 				}
 				if !wait(`$('toast').hidden`) {
+					return
+				}
+				w.Show()
+				w.Focus()
+				if !wait(`!document.hidden && !$('usage').hidden`) {
 					return
 				}
 				eval(`window.usageRedrawn=false;new MutationObserver((changes,observer)=>{observer.disconnect();window.usageRedrawn=true}).observe($('usageChart'),{childList:true})`)
@@ -284,7 +328,7 @@ func TestMain(m *testing.M) {
 					}
 					eval(`$('budgetCancel').click()`)
 				}
-				eval(`document.querySelector('.timeline details').open=true;document.querySelector('[data-health=calendar]').click()`)
+				eval(`document.querySelector('[data-health=calendar]').click()`)
 				if !wait(`all('[data-day]').length===90 && all('.hours div').length===24 && $('exportHealth').hidden`) || !screenshot(w, themes[id]+"-calendar") {
 					return
 				}
@@ -299,12 +343,11 @@ func TestMain(m *testing.M) {
 				if id == 0 && !screenshot(w, "strategy") {
 					return
 				}
-				eval(`$('historyMode').click()`)
-				if !wait(`all('[data-policy-preset]').length===3 && !$('backtest').hidden && $('simulator').hidden`) || !screenshot(w, themes[id]+"-backtest") {
+				if !wait(`all('[data-policy-preset]').length===3 && !$('historyMode') && !$('simulator').hidden`) || !screenshot(w, themes[id]+"-presets") {
 					return
 				}
-				eval(`document.querySelector('[data-policy-preset="4"]').click()`)
-				if !wait(`!$('saveRules').disabled && $('actualMode').disabled && $('comparison').innerText.includes('3 · 2 · 3') && state.Config.Failures===2`) {
+				eval(`document.querySelector('[data-policy-preset="3,2,3"]').click()`)
+				if !wait(`!$('saveRules').disabled && $('actualMode').disabled && $('presetNote').innerText.includes('验证 2 轮') && state.Config.Failures===2`) {
 					return
 				}
 				eval(`$('discardRules').click()`)
@@ -313,7 +356,12 @@ func TestMain(m *testing.M) {
 				}
 				initialWidth := eval(`window.innerWidth`)
 				w.SetSize(830, 610)
-				if !wait(`innerWidth<=830 && $('comparison').scrollWidth<=$('comparison').clientWidth+1 && document.querySelector('.ruleHeading').scrollWidth<=document.querySelector('.ruleHeading').clientWidth+1`) {
+				eval(`document.querySelector('nav [data-tab=tunnel]').click(); document.querySelector('[data-view=map]').click()`)
+				if !wait(`innerWidth<=830 && !!document.querySelector('.skyScene') && $('tunnel').scrollWidth<=$('tunnel').clientWidth+1 && document.querySelector('main').scrollWidth<=document.querySelector('main').clientWidth+1`) || !screenshot(w, themes[id]+"-small-map") {
+					return
+				}
+				eval(`document.querySelector('nav [data-tab=settings]').click()`)
+				if !wait(`innerWidth<=830 && $('presets').scrollWidth<=$('presets').clientWidth+1 && document.querySelector('.ruleHeading').scrollWidth<=document.querySelector('.ruleHeading').clientWidth+1`) {
 					return
 				}
 				eval(`$('previewMode').click();document.querySelector('nav [data-tab=health]').click()`)
@@ -321,13 +369,13 @@ func TestMain(m *testing.M) {
 					fmt.Println("theme overflow", themes[id])
 					return
 				}
-				eval(`document.querySelector('nav [data-tab=services]').click()`)
+				eval(`document.querySelector('nav [data-tab=health]').click();document.querySelector('[data-health=services]').click()`)
 				if !wait(`$('services').scrollWidth<=$('services').clientWidth+1 && all('.svcCard').every(c=>c.scrollWidth<=c.clientWidth+1) && document.querySelector('aside').scrollWidth<=document.querySelector('aside').clientWidth+1`) {
 					fmt.Println("service overflow", themes[id])
 					return
 				}
 				eval(`document.querySelector('nav [data-tab=health]').click()`)
-				for _, tab := range []string{"usage", "events", "week", "exam"} {
+				for _, tab := range []string{"usage", "services", "week", "exam"} {
 					eval(fmt.Sprintf(`document.querySelector('[data-health="%s"]').click()`, tab))
 					if !wait(`$('health').scrollWidth<=$('health').clientWidth+1`) {
 						return
@@ -401,7 +449,7 @@ func TestMain(m *testing.M) {
 					return
 				}
 			}
-			eval(`document.querySelector('nav [data-tab=log]').click();document.querySelector('.entry').open=true`)
+			eval(`document.querySelector('nav [data-tab=log]').click();$('rawLog').open=true;document.querySelector('.entry').open=true`)
 			if !wait(`!document.getElementById('log').hidden && document.querySelector('.entry[open] .detail').innerText.length>0`) {
 				return
 			}

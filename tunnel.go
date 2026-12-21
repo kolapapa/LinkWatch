@@ -4,49 +4,51 @@ import (
 	"bytes"
 	"cmp"
 	"context"
-	"encoding/json"
 	"fmt"
 	"net"
 	"os/exec"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 )
 
 type tsPeer struct {
-	DNSName, HostName string
-	Online, Active    bool
-	TailscaleIPs      []string
-	LastHandshake     time.Time
+	ID, OS, Relay, PeerRelay, CurAddr string
+	DNSName, HostName                 string
+	Online, Active                    bool
+	TailscaleIPs                      []string
+	LastHandshake, LastSeen           time.Time
 }
 type tsStatus struct {
-	BackendState string
-	Peer         map[string]tsPeer
+	BackendState, MagicDNSSuffix string
+	Health                       []string
+	Self                         tsPeer
+	Peer                         map[string]tsPeer
 }
 type peerResult struct {
+	latency    time.Duration
 	Name, Path string
 	OK         bool
+	peerID     string
 	timedOut   bool
 }
 type tunnelReport struct {
-	State, Beijing   string
-	Peers            []peerResult
-	Failed, Degraded bool
+	State, Relays, Issue string
+	Peers                []peerResult
+	Failed, Degraded     bool
 }
 
 func tailscale(ctx context.Context, args ...string) ([]byte, error) {
 	part, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(part, "/Applications/Tailscale.app/Contents/MacOS/Tailscale", args...)
+	cmd := exec.CommandContext(part, tunnelCLI(), args...)
 	if len(args) > 0 && args[0] == "ping" {
 		return cmd.CombinedOutput()
 	}
 	return cmd.Output()
 }
-
 func recentPeers(s tsStatus, last []peerResult) []tsPeer {
 	var peers []tsPeer
 	for _, p := range s.Peer {
@@ -87,104 +89,107 @@ func pingResult(name string, out []byte) peerResult {
 	} else if strings.Contains(string(m[1]), "relay") {
 		path = "节点中继"
 	}
-	return peerResult{Name: name, Path: path + " · " + string(m[2]), OK: true}
+	duration, _ := time.ParseDuration(string(m[2]))
+	return peerResult{Name: name, Path: path + " · " + string(m[2]), OK: true, latency: duration}
 }
-
-func beijingNodes(data []byte) []string {
-	var m struct {
-		Regions map[string]struct {
-			RegionCode string
-			Nodes      []struct {
-				HostName, IPv4 string
-				DERPPort       int
-				STUNOnly       bool
+func monitoredPeers(s tsStatus, last []peerResult, pins []string) []tsPeer {
+	if len(pins) == 0 {
+		return recentPeers(s, last)
+	}
+	var peers []tsPeer
+	for _, id := range pins[:min(len(pins), 5)] {
+		for _, p := range s.Peer {
+			if id != "" && id == p.ID {
+				peers = append(peers, p)
+				break
 			}
 		}
 	}
-	if json.Unmarshal(data, &m) != nil {
-		return nil
-	}
-	var out []string
-	for _, r := range m.Regions {
-		if r.RegionCode != "bj" {
-			continue
-		}
-		for _, n := range r.Nodes {
-			if n.STUNOnly || n.DERPPort < 0 || n.DERPPort > 65535 {
-				continue
-			}
-			host := n.IPv4
-			if host == "" {
-				host = n.HostName
-			}
-			if !publicIP(host) && !domain(host) {
-				continue
-			}
-			port := n.DERPPort
-			if port == 0 {
-				port = 443
-			}
-			out = append(out, net.JoinHostPort(host, strconv.Itoa(port)))
-		}
-	}
-	return out
+	return peers
 }
-
-func checkBeijing(ctx context.Context) (string, bool) {
-	data, err := tailscale(ctx, "debug", "derp-map")
+func checkRegions(ctx context.Context, home string, pins []string) (string, string) {
+	list, err := regions(ctx)
 	if err != nil {
-		return "地图读取失败", false
+		return "地图读取失败", "地图不可用"
 	}
-	nodes := beijingNodes(data)
-	if len(nodes) == 0 {
-		return "未配置", false
-	}
-	for _, node := range nodes {
-		start := time.Now()
-		conn, err := (&net.Dialer{Timeout: 2 * time.Second}).DialContext(ctx, "tcp", node)
-		if err == nil {
-			conn.Close()
-			return fmt.Sprintf("TCP %d ms", elapsed(start)), false
+	if len(pins) == 0 {
+		if home == "" {
+			return "未选定中继", ""
 		}
+		pins = []string{home}
 	}
-	return "TCP 不可达", true
+	pins = pins[:min(len(pins), 5)]
+	results := make([]string, len(pins))
+	issues := make([]string, len(pins))
+	var wg sync.WaitGroup
+	for i, code := range pins {
+		wg.Go(func() {
+			for _, r := range list {
+				if r.Code != code {
+					continue
+				}
+				value, ok := regionTCP(ctx, r, nil)
+				results[i] = code + " · " + value
+				if !ok {
+					issues[i] = code
+				}
+				return
+			}
+			results[i] = code + " · 未找到"
+			issues[i] = code
+		})
+	}
+	wg.Wait()
+	failed := slices.DeleteFunc(issues, func(s string) bool { return s == "" })
+	reason := ""
+	if len(failed) > 0 {
+		reason = "中继异常 " + strings.Join(failed, ", ")
+	}
+	return strings.Join(results, " / "), reason
 }
-
-func checkTunnel(ctx context.Context, last []peerResult) tunnelReport {
-	data, err := tailscale(ctx, "status", "--json")
-	var status tsStatus
-	if err != nil || json.Unmarshal(data, &status) != nil {
-		return tunnelReport{State: "客户端未响应", Degraded: true}
+func checkTunnel(ctx context.Context, last []peerResult, cfg settings) tunnelReport {
+	s, err := readTunnel(ctx)
+	if err != nil {
+		return tunnelReport{State: err.Error(), Degraded: true}
 	}
-	if status.BackendState != "Running" {
+	if s.BackendState != "Running" {
 		return tunnelReport{State: "未连接", Degraded: true}
 	}
-	peers := recentPeers(status, last)
+	peers := monitoredPeers(s, last, cfg.PinnedPeers)
 	r := tunnelReport{Peers: make([]peerResult, len(peers))}
 	var wg sync.WaitGroup
-	wg.Go(func() { r.Beijing, r.Degraded = checkBeijing(ctx) })
+	wg.Go(func() { r.Relays, r.Issue = checkRegions(ctx, s.Self.Relay, cfg.PinnedRegions) })
 	for i, p := range peers {
 		wg.Go(func() {
-			name, _, _ := strings.Cut(p.DNSName, ".")
-			if name == "" {
-				name = p.HostName
+			if !p.Online {
+				r.Peers[i] = peerResult{Name: deviceInfo(p).Name, Path: "离线"}
+				return
 			}
-			out, _ := tailscale(ctx, "ping", "--c=1", "--timeout=2s", "--until-direct=false", p.TailscaleIPs[0])
-			r.Peers[i] = pingResult(name, out)
+			r.Peers[i] = probePeer(ctx, p)
+			r.Peers[i].peerID = p.ID
 		})
 	}
 	wg.Wait()
 	count := 0
-	for _, p := range r.Peers {
+	var failures []string
+	for i, p := range r.Peers {
 		if p.OK {
 			count++
+		} else {
+			failures = append(failures, fmt.Sprintf("设备 %d %s", i+1, p.Path))
 		}
 	}
 	r.State = fmt.Sprintf("%d/%d 台可达", count, len(peers))
 	if len(peers) == 0 {
 		r.State = "运行中 · 无近期在线设备"
 	}
+	if len(cfg.PinnedPeers) > len(peers) {
+		failures = append(failures, "收藏设备不在当前网络")
+	}
+	if len(failures) > 0 {
+		r.Issue = strings.TrimSpace(r.Issue + " " + strings.Join(failures, "、"))
+	}
 	r.Failed = len(peers) >= 2 && count == 0 && !slices.ContainsFunc(r.Peers, func(p peerResult) bool { return !p.timedOut })
-	r.Degraded = r.Degraded || count < len(peers)
+	r.Degraded = r.Issue != ""
 	return r
 }
