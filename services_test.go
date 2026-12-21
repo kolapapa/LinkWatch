@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"net/http"
 	"slices"
 	"sync/atomic"
 	"testing"
@@ -23,6 +24,9 @@ func seedServiceSamples(e *engine) {
 			}
 			if i == 2 && (j == 7 || j == 8) {
 				s.Status = "DNS 失败"
+			}
+			if i == 2 && j == 23 && !m.Compared {
+				s.Status, s.Code = "需浏览器验证", 403
 			}
 			r.observe(s, true)
 		}
@@ -195,6 +199,27 @@ func TestServiceProxy(t *testing.T) {
 	again, err := openEngine(*sw)
 	if err != nil || again.cfg.Watch.Proxy != plan.Proxy {
 		t.Fatal("proxy preference", err)
+	}
+}
+
+func TestServiceChallenge(t *testing.T) {
+	resp := &http.Response{StatusCode: 403, Header: make(http.Header)}
+	if serviceStatus(classifyWebResponse(result{}, resp, "example.org")) != "访问受限" {
+		t.Fatal("ordinary 403")
+	}
+	resp.Header.Set("Cf-Mitigated", "challenge")
+	r := classifyWebResponse(result{}, resp, "example.org")
+	s := serviceSample{Code: r.Code, Status: serviceStatus(r)}
+	if s.Status != "需浏览器验证" || s.ok() || r.Unsafe || r.Problem != "" {
+		t.Fatal(r, s)
+	}
+	row := serviceRow{failures: 1}
+	if row.observe(s, false) != "" || row.observe(s, false) != "" || row.failures != 0 || row.Trend[0] != "limited" {
+		t.Fatal(row)
+	}
+	row.alerted = true
+	if row.observe(s, false) != "" || !row.alerted {
+		t.Fatal("false recovery")
 	}
 }
 

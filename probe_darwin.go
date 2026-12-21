@@ -46,6 +46,7 @@ type result struct {
 	AddressTry          int  `json:",omitempty"`
 	TLSProof            bool `json:",omitempty"`
 	verifiedIP          string
+	browserChallenge    bool
 }
 type check struct {
 	TCPTarget   string `json:",omitempty"`
@@ -330,6 +331,7 @@ func webRequest(ctx context.Context, l link, t Target, r result, host, ip string
 
 func classifyWebResponse(r result, resp *http.Response, host string) result {
 	r.Code = resp.StatusCode
+	r.browserChallenge = strings.EqualFold(resp.Header.Get("Cf-Mitigated"), "challenge")
 	switch {
 	case r.Code >= 200 && r.Code < 300 || r.Code == 403:
 	case r.Code >= 300 && r.Code < 400:

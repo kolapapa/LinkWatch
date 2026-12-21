@@ -193,12 +193,16 @@ func TestMain(m *testing.M) {
 					return
 				}
 				eval(`$('svcSave').click()`)
-				if !wait(`$('svcEditor').hidden && $('svcBoth').hidden && all('.svcLine').length===4 && $('svcRoute').textContent.includes('HTTP')`) {
+				if !wait(`$('svcEditor').hidden && $('svcBoth').hidden && all('.svcLine').length===4 && $('svcRoute').textContent.includes('自定义 HTTP 代理 · 127.0.0.1:7890')`) {
 					return
 				}
 				seedServiceSamples(e)
 				eval(`serviceView.refresh()`)
-				if !wait(`$('svcResults').innerText.includes('访问受限')`) || !screenshot(w, "proxy-services") {
+				if !wait(`$('svcResults').innerText.includes('访问受限') && $('svcResults').innerText.includes('需浏览器验证 · 403') && !!document.querySelector('.svcChallenge')`) {
+					return
+				}
+				eval(`document.documentElement.dataset.theme='apricot';$('svcRoute').scrollIntoView({block:'start'})`)
+				if !screenshot(w, "proxy-services") {
 					return
 				}
 				w.SetSize(830, 610)
@@ -207,7 +211,7 @@ func TestMain(m *testing.M) {
 					return
 				}
 				eval(`$('svcMode').value='system';$('svcMode').onchange();$('svcSave').click()`)
-				if !wait(`$('svcRoute').textContent.includes('系统代理') && !$('svcResults').innerText.includes('访问受限')`) {
+				if !wait(`$('svcRoute').textContent.includes('系统代理') && !$('svcRoute').textContent.includes('7890') && !$('svcResults').innerText.includes('访问受限')`) {
 					return
 				}
 				w.SetSize(1080, 754)

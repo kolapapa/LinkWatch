@@ -1,3 +1,27 @@
+#svcRoute {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+#svcRoute b {
+  color: var(--accent);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+#svcRoute small:last-child {
+  margin-left: auto;
+}
+.svcChallenge {
+  display: block;
+  margin-top: 6px;
+  line-height: 1.5;
+}
 .svcTools,
 .svcSummary,
 #svcEditor .heading {

@@ -66,6 +66,8 @@ func serviceStatus(r result) string {
 		return "跨站或异常跳转"
 	case r.Unsafe:
 		return r.Problem
+	case r.browserChallenge:
+		return "需浏览器验证"
 	case r.Code == 401 || r.Code == 403 || r.Code == 429:
 		return "访问受限"
 	case r.Code >= 300 && r.Code < 400 && r.Problem == "":
@@ -87,7 +89,7 @@ func (row *serviceRow) observe(s serviceSample, manual bool) string {
 		level = "good"
 	case s.Status == "未连接":
 		level = "none"
-	case s.Status == "访问受限":
+	case s.Status == "访问受限" || s.Status == "需浏览器验证":
 		level = "limited"
 	}
 	row.Trend = append(row.Trend, level)
@@ -97,7 +99,7 @@ func (row *serviceRow) observe(s serviceSample, manual bool) string {
 	if manual {
 		return ""
 	}
-	if s.ok() || s.Status == "未连接" {
+	if s.ok() || s.Status == "未连接" || s.Status == "需浏览器验证" {
 		row.failures = 0
 		if row.alerted && s.ok() {
 			row.alerted = false

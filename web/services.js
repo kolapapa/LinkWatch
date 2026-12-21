@@ -20,10 +20,11 @@ const serviceView = (() => {
       ? "good"
       : !s.At || s.Status === "未连接"
         ? "none"
-        : s.Status === "访问受限"
+        : ["访问受限", "需浏览器验证"].includes(s.Status)
           ? "limited"
           : "bad";
-    return `<div class="svcLine" data-tone="${tone}"><small>${label}</small><strong>${s.MS || "—"}${s.MS ? "<small> ms</small>" : ""}</strong><span>${esc(s.Status || (label !== "备用线路" ? "待检测" : "本轮未测"))}${s.Code ? " · " + s.Code : ""}</span></div>`;
+    const challenge = s.Status === "需浏览器验证";
+    return `<div class="svcLine" data-tone="${tone}"><small>${label}</small><strong>${s.MS || "—"}${s.MS ? "<small> ms</small>" : ""}</strong><span>${esc(s.Status || (label !== "备用线路" ? "待检测" : "本轮未测"))}${s.Code ? " · " + s.Code : ""}</span>${challenge ? '<small class="svcChallenge">已收到 Cloudflare 响应。检测不会执行网页验证或使用浏览器登录状态。</small>' : ""}</div>`;
   }
   function card(r) {
     const a = r.Primary,
@@ -44,10 +45,17 @@ const serviceView = (() => {
     const proxy = !!report.Proxy.Mode;
     $("svcBoth").hidden = proxy;
     $("svcSingle").textContent = proxy ? "检测代理" : "检测 Wi-Fi";
-    $("svcRoute").hidden = !$("svcEditor").hidden;
-    $("svcRoute").textContent = proxy
-      ? `${pathName()} · 仅在 Wi-Fi 为默认出口时检测。代理不可用时不会直连。切回网卡直连可对比双线。`
-      : "通过网卡直连 HTTPS，绕过系统代理。双线对比会使用少量备用流量。结果不参与自动切换。";
+    const { Mode, Host, Port } = report.Proxy;
+    const route = !proxy
+      ? "网卡直连 · 未使用代理"
+      : Mode === "system"
+        ? "系统代理 · 按域名匹配"
+        : `自定义 ${pathName()} · ${Host.includes(":") ? `[${Host}]` : Host}:${Port}`;
+    $("svcRoute").innerHTML =
+      `<small>当前配置</small><b>${esc(route)}</b><small>${proxy ? "仅在 Wi-Fi 为默认出口时检测，代理不可用时不直连" : "双线对比会使用少量备用流量"}</small>`;
+    const challenges = list.filter(
+      (r) => r.Primary.Status === "需浏览器验证",
+    ).length;
     $("svcSchedule").textContent = report.Enabled
       ? state.Config.Monitor
         ? report.Paused
@@ -62,7 +70,7 @@ const serviceView = (() => {
     $("svcEdit").disabled = pending || report.Busy;
     $("svcResults").hidden = !$("svcEditor").hidden && !list.length;
     $("svcResults").innerHTML = list.length
-      ? `<div class="heading svcSummary"><b>${report.Busy ? "正在检测…" : at ? `${pathName()} · ${list.filter((r) => ok(r.Primary)).length}/${list.length} 正常或重定向` : "等待首次检测"}</b><div class="space"></div><small>${at ? when(at, true) : ""}</small></div><div class="svcGrid">${list.map(card).join("")}</div>`
+      ? `<div class="heading svcSummary"><b>${report.Busy ? "正在检测…" : at ? `${list.filter((r) => ok(r.Primary)).length}/${list.length} 正常或重定向${challenges ? ` · ${challenges} 需浏览器验证` : ""}` : "等待首次检测"}</b><div class="space"></div><small>${at ? when(at, true) : ""}</small></div><div class="svcGrid">${list.map(card).join("")}</div>`
       : `<div class="healthBlank">尚未添加服务。选择「服务与代理」添加要检测的域名。</div>`;
   }
   async function refresh() {
