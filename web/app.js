@@ -301,6 +301,29 @@ function tick() {
         ? `${left} 秒后巡检`
         : "等待下次巡检";
 }
+$("muteReminder").onclick = async () => {
+  try { await call("MuteReminder"); await refresh(); } catch (err) { toast(String(err)); }
+};
+function renderAssurance(s) {
+  const r = s.Verify, t = r.Tunnel, now = Math.floor(Date.now() / 1000);
+  $("assurance").hidden = !s.Config.Monitor || !(s.Owned || s.Config.TunnelWatch || r.Web || r.Busy);
+  $("assurance").dataset.warn = String(r.WebFailed || t.Degraded || s.Owned);
+  $("verifyTitle").textContent = s.Owned && s.BackupSince
+    ? `${s.Route} · 已接管 ${Math.max(0, Math.floor((now-s.BackupSince)/60))} 分钟`
+    : `${s.Route} · 连接复查`;
+  $("verifyTime").textContent = r.Busy ? "正在复查…" : r.At ? when(r.At, true) : "等待检测";
+  $("verifyWeb").textContent = r.Web;
+  $("muteReminder").hidden = !s.Owned || !s.Config.Notify;
+  $("muteReminder").disabled = s.MutedUntil > now;
+  $("muteReminder").textContent = s.MutedUntil > now ? "提醒已静默" : "静默 1 小时";
+  $("tunnelStatus").textContent = s.Config.TunnelWatch
+    ? ["Tailscale", t.State || "等待检测", t.Beijing && `北京 DERP ${t.Beijing}`, r.Repair].filter(Boolean).join("  ·  ") : "";
+  $("peerResults").replaceChildren(...(t.Peers || []).map(p => {
+    const el = document.createElement("span");
+    el.textContent = `${p.OK ? "✓" : "!"} ${p.Name}  ${p.Path}`;
+    return el;
+  }));
+}
 function render() {
   const s = state,
     c = s.Config;
@@ -329,8 +352,9 @@ function render() {
   $("check").disabled = diagnosing;
   $("check").lastElementChild.textContent = diagnosing ? "检测中…" : $("health").hidden ? "立即诊断" : "一键体检";
   $("installNotice").hidden = !s.NeedsInstall;
-  $("warning").hidden = !s.Warning;
-  $("warning").textContent = s.Warning;
+  renderAssurance(s);
+  $("warning").hidden = !(s.Warning || s.NoticeError);
+  $("warning").textContent = s.Warning || s.NoticeError;
   const single = singleLine(s);
   $("guard").hidden = !showGuard(s);
   $("guard").textContent = "保护条件  ·  " + s.Net.Guard + "。不会主动接管。";

@@ -16,6 +16,9 @@ import (
 )
 
 type snapshot struct {
+	Verify                       assurance
+	BackupSince, MutedUntil      int64
+	NoticeError                  string
 	UsageTitle                   string
 	Pulse                        [2][16]int
 	BackupStatus, BackupReason   string
@@ -33,27 +36,30 @@ type snapshot struct {
 	Mac, Version                 string
 }
 type engine struct {
-	op                sync.Mutex
-	stopping          atomic.Bool
-	pausing           atomic.Int32
-	mu                sync.RWMutex
-	view              snapshot
-	usage             usageTracker
-	services          serviceMonitor
-	history           archive
-	sw                switcher
-	flaps             switchHistory
-	streak            streak
-	cfg               settings
-	rotation          int
-	refs              references
-	tcp               func(link, string, time.Duration) string
-	measure           func(link, int, bool, bool, Rules) check
-	previous          string
-	suspended, closed bool
-	timer             *time.Timer
-	refresh           chan struct{}
-	notify            func(string)
+	live                                bool
+	verify                              verifier
+	since, reminded, mutedUntil, deepAt int64
+	op                                  sync.Mutex
+	stopping                            atomic.Bool
+	pausing                             atomic.Int32
+	mu                                  sync.RWMutex
+	view                                snapshot
+	usage                               usageTracker
+	services                            serviceMonitor
+	history                             archive
+	sw                                  switcher
+	flaps                               switchHistory
+	streak                              streak
+	cfg                                 settings
+	rotation                            int
+	refs                                references
+	tcp                                 func(link, string, time.Duration) string
+	measure                             func(link, int, bool, bool, Rules) check
+	previous                            string
+	suspended, closed                   bool
+	timer                               *time.Timer
+	refresh                             chan struct{}
+	notify                              func(string)
 }
 
 func newEngine(dir string) (*engine, error) {
@@ -112,6 +118,12 @@ func (e *engine) state() snapshot    { e.mu.RLock(); defer e.mu.RUnlock(); retur
 func (e *engine) publish(s snapshot) {
 	s.Config = e.cfg
 	s.Owned = e.sw.held != nil
+	if !s.Owned {
+		e.since, e.reminded, e.mutedUntil = 0, 0, 0
+	} else if e.since == 0 {
+		e.since = time.Now().Unix()
+	}
+	s.BackupSince, s.MutedUntil = e.since, e.mutedUntil
 	next := source(s)
 	if e.suspended || e.closed {
 		next = usageSource{}
@@ -193,11 +205,13 @@ func (e *engine) wake(sleep bool) {
 	}
 	e.suspended = sleep
 	if sleep {
+		e.stopVerification()
 		e.stopServices()
 	}
 	e.streak = streak{}
 	e.schedule(5 * time.Second)
 	v := e.state()
+	v.Verify = assurance{}
 	v.Next = 0
 	v.Last = verdict{}
 	v.LastAt = 0
@@ -244,6 +258,10 @@ func (e *engine) cycle(manual bool) {
 		v.USB = check{}
 	}
 	owned := e.sw.held != nil
+	deep := owned && !manual && time.Now().Unix()-e.deepAt >= 900
+	if deep {
+		e.deepAt = time.Now().Unix()
+	}
 	w := e.measure(n.WiFi, e.rotation, manual || owned || e.streak.Failed > 0, manual, e.cfg.Rules)
 	e.rotation++
 	e.checkTCP(&w, n.WiFi)
@@ -256,7 +274,7 @@ func (e *engine) cycle(manual bool) {
 	if n.USB.IP == "" {
 		u = check{At: time.Now().Unix(), State: absent}
 	} else if manual || compare || owned || verify || n.Default == n.USB.Device || (e.cfg.Standby && time.Now().Unix()-v.USB.At >= 900) {
-		u = e.measure(n.USB, e.rotation, manual || verify || compare, manual, e.cfg.Rules)
+		u = e.measure(n.USB, e.rotation, manual || deep || verify || compare, manual, e.cfg.Rules)
 		if manual || compare {
 			e.checkTCP(&u, n.USB)
 		}
@@ -291,9 +309,11 @@ func (e *engine) cycle(manual bool) {
 		var err error
 		switch d.Move {
 		case "restore":
+			msg += " · 本次接管 " + e.takeoverSummary(time.Now().Unix())
 			err = e.sw.restore()
 			action = "恢复原顺序"
 		case "take":
+			e.deepAt = time.Now().Unix()
 			err = e.sw.take(n)
 			action = "切至备用线路"
 		}
@@ -348,6 +368,12 @@ func (e *engine) cycle(manual bool) {
 		v.Next = v.LastAt + int64(v.Last.Delay)
 		e.schedule(time.Duration(v.Last.Delay) * time.Second)
 	}
+	switched := old.Default != "" && old.Default != v.Net.Default
+	if !old.sameEnvironment(v.Net) {
+		e.stopVerification()
+		v.Verify = assurance{}
+	}
+	e.beginVerification(&v, switched && !manual, deep || manual || v.Verify.WebFailed || (w.State == unknown && w.Diagnostics != ""))
 	trace.After, trace.Owned = lineRole(v.Net), e.sw.held != nil
 	e.record(&v, record{Trace: trace, At: v.Updated, Interval: v.Last.Delay, Kind: kind, Route: v.Route, Action: action, WiFi: w, USB: u, Note: msg})
 	e.publish(v)
@@ -369,13 +395,23 @@ func (e *engine) configure(key string, val int) error {
 	on := val == 1
 	v := e.state()
 	switch key {
-	case "autoUpdate", "notify", "trayMode", "theme":
+	case "autoUpdate", "notify", "trayMode", "theme", "tunnelWatch", "tunnelRepair":
 		switch key {
 		case "theme":
 			if val < themeAurora || val > themeApricot {
 				return errors.New("未知界面主题")
 			}
 			cfg.Theme = val
+		case "tunnelWatch":
+			cfg.TunnelWatch = on
+			if !on {
+				cfg.TunnelRepair = false
+			}
+		case "tunnelRepair":
+			cfg.TunnelRepair = on
+			if on {
+				cfg.TunnelWatch = true
+			}
 		case "autoUpdate":
 			cfg.AutoUpdate = on
 		case "notify":
@@ -390,7 +426,17 @@ func (e *engine) configure(key string, val int) error {
 			return err
 		}
 		e.cfg = cfg
+		if key == "tunnelWatch" || key == "tunnelRepair" {
+			e.stopVerification()
+			v.Verify = assurance{}
+			e.verify.alert = ""
+			e.verify.lastPeers = nil
+			if cfg.TunnelWatch {
+				e.beginVerification(&v, false, true)
+			}
+		}
 		if key == "notify" {
+			v.NoticeError = ""
 			note := "系统通知已关闭"
 			if on {
 				note = "系统通知已开启"
@@ -433,6 +479,8 @@ func (e *engine) configure(key string, val int) error {
 	}
 	e.cfg = cfg
 	if !cfg.Monitor {
+		e.stopVerification()
+		v.Verify = assurance{}
 		e.stopServices()
 	}
 	e.streak = streak{}
@@ -639,6 +687,8 @@ func (e *engine) saveRules(p, expected Rules, confirmedAuto bool) error {
 	v.LastAt = 0
 	v.Last = verdict{}
 	v.Message = "策略已保存，轮次已清零"
+	e.stopVerification()
+	v.Verify = assurance{}
 	if p.CriticalTCP != expected.CriticalTCP || !reflect.DeepEqual(p.Targets, expected.Targets) || p.MaxPass != expected.MaxPass {
 		v.WiFi = check{}
 		v.USB = check{}
@@ -659,6 +709,7 @@ func (e *engine) shutdown() error {
 	e.op.Lock()
 	defer e.op.Unlock()
 	e.closed = true
+	e.stopVerification()
 	e.stopServices()
 	e.schedule(0)
 	e.sampleUsage(time.Now(), usageSource{}, true)

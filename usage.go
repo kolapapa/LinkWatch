@@ -206,8 +206,10 @@ func (e *engine) watchUsage(ctx context.Context) {
 			e.op.Lock()
 			if !e.closed && !e.suspended && e.cfg.Monitor {
 				s := e.state()
-				e.sampleUsage(time.Now(), source(s), false)
-				if e.cfg.TrayMode == trayBudget {
+				now := time.Now()
+				e.sampleUsage(now, source(s), false)
+				e.remind(s, now)
+				if s.Owned || e.cfg.TrayMode == trayBudget {
 					e.publish(s)
 				}
 			}

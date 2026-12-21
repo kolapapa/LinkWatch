@@ -181,7 +181,9 @@ function render(s) {
   action("check").disabled = pending === "check" || s.Manual;
   $("check").textContent = action("check").disabled ? "诊断中…" : "立即诊断";
   for (const key of ["monitor", "auto"]) action(key).disabled = !!pending;
-  notice(s.Warning || detail || (c.Monitor && showGuard(s) && n.Guard) || "");
+  const tunnel = s.Verify.Tunnel;
+  const summary = s.Config.TunnelWatch && tunnel.State ? `Tailscale ${tunnel.State} · 北京 ${tunnel.Beijing || "—"}` : "";
+  notice(s.Warning || s.NoticeError || detail || (c.Monitor && showGuard(s) && n.Guard) || (s.Verify.WebFailed && "当前出口 HTTPS 复查失败") || summary);
 }
 function latencyBand(ms) {
   if (ms > 500) return "severe";

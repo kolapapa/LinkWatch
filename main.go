@@ -149,6 +149,11 @@ func runUI(e *engine) {
 		err := mygo.NewNotification(mygo.NotificationOptions{Title: "LinkWatch", Body: text, Silent: true}).Show()
 		if err != nil {
 			log.Print(err)
+			e.op.Lock()
+			v := e.state()
+			v.NoticeError = "系统通知发送失败，请检查 macOS 通知权限"
+			e.publish(v)
+			e.op.Unlock()
 		}
 	}
 	mygo.App.WhenReady(func() {
@@ -227,5 +232,6 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	e.live = true
 	runUI(e)
 }

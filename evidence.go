@@ -104,9 +104,23 @@ func (refs references) checkDNS(ctx context.Context, l link, c *check, verify fu
 		err   error
 	}
 	var probes []proof
+	independent := false
 	for i, r := range c.Results {
-		if ref, ok := refs[referenceKey{l, r.Site}]; ok && !r.Aux && r.Protocol == "HTTPS" {
+		if r.Aux || r.Protocol != "HTTPS" {
+			continue
+		}
+		ref := refs[referenceKey{l, r.Site}]
+		if ref.ip != "" {
 			probes = append(probes, proof{index: i, ip: ref.ip})
+		}
+		host, _, _ := strings.Cut(r.Site, "/")
+		for _, aux := range c.Results {
+			name, _, _ := strings.Cut(aux.Site, " @ ")
+			if aux.Aux && aux.Protocol == "DNS" && !aux.Unsafe && aux.Problem == "" && name == host && aux.diagnosticIP != "" && aux.diagnosticIP != ref.ip {
+				independent = true
+				probes = append(probes, proof{index: i, ip: aux.diagnosticIP})
+				break
+			}
 		}
 	}
 	var g sync.WaitGroup
@@ -126,12 +140,15 @@ func (refs references) checkDNS(ctx context.Context, l link, c *check, verify fu
 		}
 		c.State = unknown
 	}
+	if independent {
+		c.Diagnostics += "已用独立 DNS 返回的地址复核 TLS。"
+	}
 	if c.State == unknown {
 		c.Diagnostics += "复核存在可达或不确定证据，本轮不判整线故障。"
 	} else if len(probes) == 0 {
 		c.Diagnostics += "无近期地址可复核，按主检测门槛判断。"
 	} else {
-		c.Diagnostics += "近期地址 TLS 复核未通过。"
+		c.Diagnostics += "可用地址 TLS 复核未通过。"
 	}
 }
 

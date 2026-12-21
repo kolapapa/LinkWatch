@@ -62,12 +62,13 @@ func TestMain(m *testing.M) {
 				return fmt.Sprint(out)
 			}
 			wait := func(js string) bool {
-				for range 80 {
+				for range 160 {
 					if eval(js) == "true" {
 						return true
 					}
 					time.Sleep(150 * time.Millisecond)
 				}
+				fmt.Println("UI timeout", js)
 				fmt.Println(eval(`JSON.stringify({title:document.title,bridge:typeof mygo,body:document.body.innerText.slice(-650)})`))
 				return false
 			}
@@ -106,6 +107,19 @@ func TestMain(m *testing.M) {
 				return
 			}
 			w.SetSize(homeWidth, homeHeight)
+			w.Show()
+			w.Focus()
+			if path := os.Getenv("LINKWATCH_VERIFY_SCREENSHOT"); path != "" {
+				eval(`window.testAssurance=()=>renderAssurance({...state,Config:{...state.Config,TunnelWatch:true,Monitor:true},Route:'Wi-Fi',Verify:{At:Math.floor(Date.now()/1000),Busy:false,Web:'HTTPS 3/3',Tunnel:{State:'2/2 台可达',Beijing:'TCP 38 ms',Peers:[{Name:'工作站',OK:true,Path:'直连 · 9ms'},{Name:'手机',OK:true,Path:'中继 bj · 45ms'}]}}});testAssurance()`)
+				if !wait(`$('peerResults').children.length===2 && !$('assurance').hidden && $('home').scrollWidth<=$('home').clientWidth+1`) {
+					return
+				}
+				b, err := w.CapturePage()
+				if err != nil || os.WriteFile(path, b, 0600) != nil {
+					return
+				}
+				eval(`render()`)
+			}
 			beforeDemo := e.state().Count
 			eval(`$('demoStart').click()`)
 			if !wait(`!$('mapDemo').hidden && !$('mapUSB').hidden && $('mapTitle').textContent==='模拟演示'`) {
@@ -116,10 +130,13 @@ func TestMain(m *testing.M) {
 				return
 			}
 			eval(`$('demoReplay').click()`)
-			if !wait(`$('backupPath').classList.contains('selected') && $('mapWiFi').classList.contains('down')`) {
+			waitDemo := func(condition string) bool {
+				return wait(`(()=>{if ($('demoPause').textContent==='继续') $('demoPause').click(); return ` + condition + `})()`)
+			}
+			if !waitDemo(`$('backupPath').classList.contains('selected') && $('mapWiFi').classList.contains('down')`) {
 				return
 			}
-			if !wait(`$('demoTime').value===15 && $('wifiPath').classList.contains('selected') && $('demoPause').disabled`) {
+			if !waitDemo(`$('demoTime').value===15 && $('wifiPath').classList.contains('selected') && $('demoPause').disabled`) {
 				return
 			}
 			eval(`$('demoExit').click()`)

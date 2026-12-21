@@ -24,6 +24,7 @@ const (
 )
 
 type settings struct {
+	TunnelWatch, TunnelRepair      bool
 	Budget                         budget
 	Watch                          servicePlan
 	Theme                          int

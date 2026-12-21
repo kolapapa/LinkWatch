@@ -206,7 +206,7 @@ func TestTrayModesAndNotificationLeaveRoundsIntact(t *testing.T) {
 		s.Net.Default = n.USB.Device
 		s.USB = check{State: good, Results: []result{{MS: 27}}}
 		b := trayText(s, rates{OK: true, USB: speed{Down: 80, Up: 8}})
-		if mode == trayIcon && b != "" || mode != trayIcon && !strings.HasPrefix(b, "B") || utf8.RuneCountInString(a) != utf8.RuneCountInString(b) {
+		if mode == trayIcon && (a != "!" || b != "") || mode != trayIcon && (!strings.HasPrefix(b, "B") || utf8.RuneCountInString(a) != utf8.RuneCountInString(b)) {
 			t.Fatal(mode, a, b)
 		}
 	}

@@ -46,6 +46,12 @@ func trayText(s snapshot, r rates) string {
 	} else if c.State == down || c.State == absent {
 		mark = "!"
 	}
+	if s.Config.Monitor && s.BackupSince > 0 && i == 1 {
+		return mark + " " + s.Route + " " + durationLabel(time.Now().Unix()-s.BackupSince)
+	}
+	if s.Config.TrayMode == trayIcon && s.Config.Monitor && (s.Verify.WebFailed || s.Verify.Tunnel.Degraded || c.State == unknown || c.State == down) {
+		return "!"
+	}
 	switch s.Config.TrayMode {
 	case trayPulse:
 		return mark

@@ -33,6 +33,7 @@ const (
 )
 
 type result struct {
+	diagnosticIP        string
 	Site, Protocol      string
 	DNS, Ping, MS, Code int
 	Problem             string
@@ -234,6 +235,9 @@ func request(ctx context.Context, l link, t Target) result {
 	}
 	switch t.Protocol {
 	case "DNS":
+		if r.Aux && t.Server != "" && publicIP(ip) {
+			r.diagnosticIP = ip
+		}
 		r.MS = r.DNS
 		return r
 	case "ICMP":

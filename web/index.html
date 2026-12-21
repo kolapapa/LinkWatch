@@ -112,6 +112,10 @@
             <div><small>Wi-Fi 可用率 · 1 小时</small><strong id="wifiPct">—</strong> %</div>
           </div>
         </article>
+        <article id="assurance" hidden>
+          <div class="heading"><h2 id="verifyTitle">连接复查</h2><span id="verifyWeb"></span><div class="space"></div><small id="verifyTime"></small><button id="muteReminder" class="text" hidden>静默 1 小时</button></div>
+          <div id="tunnelStatus"></div><div id="peerResults"></div>
+        </article>
         <article id="topology" aria-label="网络拓扑">
           <div class="heading">
             <h2 id="mapTitle">当前出口</h2>
@@ -443,6 +447,14 @@
               data-setting="standby"
               aria-label="备用线路巡检"
             ></button>
+          </div>
+          <div class="row">
+            <div>Tailscale 连通性<small>跟随默认出口，每 5 分钟及切网后检测北京中继 TCP 和最多 3 台近期在线设备。中继可用即视为连通，不干预选路。</small></div>
+            <button role="switch" data-setting="tunnelWatch" aria-label="Tailscale 连通性"></button>
+          </div>
+          <div class="row">
+            <div>切网后自动重绑<small>同时开启连通性检查。仅在 HTTPS 可达、多台设备连续无响应时尝试一次，冷却 10 分钟。现有连接可能短暂中断。</small></div>
+            <button role="switch" data-setting="tunnelRepair" aria-label="切网后自动重绑"></button>
           </div>
           <div class="row">
             <div>
