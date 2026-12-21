@@ -20,7 +20,27 @@ grep -F "  $base.dmg" "$base.sha256" | shasum -a 256 -c -
 
 独立发行的 fork 请先用 `mygo keygen` 创建自己的密钥，替换公钥、更新源、应用标识以及 `tools/sign` 中对应的发布地址和标识。
 
+## README 截图规范
+
+- 功能介绍统一使用默认的 **B · 极夜绿**，包括主窗口、弹窗和菜单栏。首图展示网络概览。海盐青和杏橘只在专门的主题对比中并排出现，使用同一页面、尺寸和数据。不要用调色模拟主题。
+- 优先使用同一版本、同一轮隔离 UI 测试的截图。导航、图标、主题或窗口布局变化时，按整组复查。主窗口使用 1080 × 722 点的标准尺寸，按 2 倍分辨率采集，导出 1620 × 1083 的 WebP。菜单栏保留 696 × 984，README 按 348 像素宽居中显示。仅分段耗时等局部细节可以裁切，保留图例、单位和对照项。
+- 图片紧跟对应的说明或操作步骤。替代文字描述页面和关键状态，图文中的线路、结果及版本要相符。注明模拟样本与实测结果，检查设备名、IP、DNS、域名、通知及个人信息。不要将未审查的原始截图提交到仓库。
+
+在仓库根目录运行以下命令，使用 ImageMagick 7 导出候选图片。隔离测试使用临时设置并禁止网络改序，会发起真实探测。
+
+```sh
+mkdir -p build
+capture=$(mktemp -d "$PWD/build/readme.XXXXXX")
+LINKWATCH_UI_TEST=1 LINKWATCH_UI_ALIAS=F50pro LINKWATCH_THEME_DIR="$capture" \
+  LINKWATCH_TARGETS_SCREENSHOT="$capture/critical.png" go test -count=1 -v .
+./scripts/readme-images.sh "$capture" "$capture/review"
+```
+
+脚本按文件名选择极夜绿，检查原图尺寸及顶栏亮度。它不能识别所有主题差异或敏感信息。逐张检查 `review` 里的候选图后再复制到 `docs/images/`。局部图 `probe-phases.webp` 需从 `probe-detail.png` 中单独裁出双线检测结果，避开网关和 DNS 地址。最后预览 README 全文，检查相邻图片的主题、比例与导航是否一致，并运行 `git diff --check`。
+
 ## 发布前检查
+
+先按 [README 截图规范](#readme-截图规范) 核对受影响的页面。
 
 1. 在 `Info.plist` 更新 `CFBundleShortVersionString`，格式为 `X.Y.Z`。同时递增 `CFBundleVersion`。界面和菜单栏从应用包读取版本号。
 2. 在 Mac 上运行下面的检查。`scripts/package.sh` 会先核对标签，再在独立目录里构建，校验 CPU 架构、归档、签名及 DMG。
