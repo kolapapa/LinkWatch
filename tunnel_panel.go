@@ -216,6 +216,30 @@ func (d *Desk) TunnelPanel() tunnelPanel {
 	return p
 }
 
+func (d *Desk) SetPeerIcon(id, kind string) error {
+	if id == "" || len(id) > 256 || !(kind == "" || kind == "mini" || kind == "mbp" || kind == "router" || slices.Contains(kinds, kind)) {
+		return errors.New("设备或图标无效")
+	}
+	e := d.app
+	e.op.Lock()
+	defer e.op.Unlock()
+	if e.closed {
+		return errors.New("正在退出")
+	}
+	cfg := e.cfg
+	next, err := withEntry(cfg.PeerIcons, id, kind)
+	if err != nil {
+		return err
+	}
+	cfg.PeerIcons = next
+	if err := saveJSON(e.configPath(), cfg); err != nil {
+		return err
+	}
+	e.cfg = cfg
+	e.publish(e.state())
+	return nil
+}
+
 func (d *Desk) PinTunnel(kind, key string, add bool) error {
 	if key == "" || len(key) > 128 {
 		return errors.New("标识无效")

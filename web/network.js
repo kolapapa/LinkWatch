@@ -225,6 +225,19 @@ const networkView = (() => {
     const b = e.target.closest("button");
     if (!b || b.disabled) return;
     const d = b.dataset;
+    const iconID = d.iconPeer || (e.target.closest(".skyDevice") && d.peer);
+    if (iconID) {
+      const peer = panel.Devices?.find(p => p.ID === iconID);
+      if (!peer && iconID !== "@self") return;
+      constellation.pickIcon(peer, async (id, kind) => {
+        try {
+          await call("SetPeerIcon", id, kind);
+          await refresh();
+          draw();
+        } catch (error) { toast(String(error)); }
+      });
+      return;
+    }
     if (d.scope !== undefined) {
       showAll = d.scope === "1";
       worldZoom = 0;

@@ -119,6 +119,24 @@ func TestMain(m *testing.M) {
 					})`) || !screenshot(w, themes[id]+"-map") {
 					return false
 				}
+				if id == 1 {
+					eval(`document.querySelector('.skyNode[data-peer=d1] .skyDevice').dispatchEvent(new MouseEvent('click',{bubbles:true}))`)
+					if !wait(`$('peerPicker').open && !!document.querySelector('#peerPicker [data-kind=mbp]')`) || !screenshot(w, "peer-icons") {
+						return false
+					}
+					eval(`document.querySelector('#peerPicker [data-kind=mbp]').click()`)
+					if !wait(`document.querySelector('.skyNode[data-peer=d1] svg').dataset.dev==='mbp'`) {
+						return false
+					}
+					eval(`document.querySelector('[data-view=devices]').click()`)
+					if !wait(`document.querySelector('.catalog [data-peer=d1] svg').dataset.dev==='mbp'`) {
+						return false
+					}
+					eval(`document.querySelector('.catalog [data-peer=d1] svg').dispatchEvent(new MouseEvent('click',{bubbles:true}));document.querySelector('#peerPicker [data-kind=""]').click()`)
+					if !wait(`!$('peerPicker').open && document.querySelector('.catalog [data-peer=d1] svg').dataset.dev==='mini'`) {
+						return false
+					}
+				}
 				eval(`document.querySelector('[data-view=devices]').click();document.querySelector('.skyTile[data-peer=d2]').click()`)
 				if !wait(`document.querySelector('.skySide').innerText.includes('随身手机') && all('.catalog .skyTile').length===4 && all('.catalog .skyTile')[1].offsetTop>all('.catalog .skyTile')[0].offsetTop && !!document.querySelector('.catalog .pingTime.normal') && !!document.querySelector('.catalog .pingTime.elevated') && document.querySelector('.facts .pingTime').textContent==='143 ms' && $('tunnel').scrollWidth<=$('tunnel').clientWidth+1`) || !screenshot(w, themes[id]+"-devices") {
 					return false
@@ -158,6 +176,51 @@ func TestMain(m *testing.M) {
 				eval(`document.querySelector('[data-view=map]').click();document.querySelector('.skyTile[data-peer=d1]').click()`)
 
 				return true
+			}
+			if os.Getenv("LINKWATCH_UI_PAGE") == "services" {
+				w.SetSize(1080, 754)
+				w.Show()
+				eval(`document.querySelector('nav [data-tab=health]').click();document.querySelector('[data-health=services]').click()`)
+				if !wait(`all('[data-host]').length===4 && !$('svcEditor').hidden && !document.hidden`) {
+					return
+				}
+				eval(`all('[data-host]').forEach(b=>document.querySelector('[data-host="'+b.dataset.host+'"]').click());$('svcMode').value='custom';$('svcMode').onchange();$('svcPort').value=65536;$('svcSave').click()`)
+				if !wait(`$('svcError').textContent.length>0`) {
+					return
+				}
+				eval(`$('svcError').textContent='';$('svcPort').value=7890`)
+				if !screenshot(w, "custom-proxy") {
+					return
+				}
+				eval(`$('svcSave').click()`)
+				if !wait(`$('svcEditor').hidden && $('svcBoth').hidden && all('.svcLine').length===4 && $('svcRoute').textContent.includes('HTTP')`) {
+					return
+				}
+				seedServiceSamples(e)
+				eval(`serviceView.refresh()`)
+				if !wait(`$('svcResults').innerText.includes('访问受限')`) || !screenshot(w, "proxy-services") {
+					return
+				}
+				w.SetSize(830, 610)
+				eval(`$('svcEdit').click()`)
+				if !wait(`innerWidth<=830 && $('svcPort').value==='7890' && $('services').scrollWidth<=$('services').clientWidth+1`) {
+					return
+				}
+				eval(`$('svcMode').value='system';$('svcMode').onchange();$('svcSave').click()`)
+				if !wait(`$('svcRoute').textContent.includes('系统代理') && !$('svcResults').innerText.includes('访问受限')`) {
+					return
+				}
+				w.SetSize(1080, 754)
+				eval(`document.querySelector('nav [data-tab=home]').click()`)
+				if !wait(`innerWidth===1080 && !$('home').hidden`) {
+					return
+				}
+				eval(`renderAssurance({...state,Config:{...state.Config,TunnelWatch:true,Monitor:true},Route:'Wi-Fi',Verify:{At:Math.floor(Date.now()/1000),Web:'HTTPS 2/3',Tunnel:{State:'3/3 台可达',Relays:'bj · 16.7 ms',Peers:[{Name:'工作站',OK:true,Path:'直连 · 23ms'},{Name:'随身手机',OK:true,Path:'中继 bj · 143ms'},{Name:'家用服务器',OK:true,Path:'直连 · 16ms'}]}}});$('assurance').scrollIntoView({block:'center'})`)
+				if !wait(`all('.verifyPeer').length===3 && all('.verifyPeer .normal').length===2 && $('verifyWeb').dataset.level==='partial'`) || !screenshot(w, "assurance") {
+					return
+				}
+				ok <- true
+				return
 			}
 			if os.Getenv("LINKWATCH_UI_PAGE") == "updates" {
 				w.SetSize(1080, 754)

@@ -12,9 +12,13 @@ import (
 type servicePlan struct {
 	Hosts   []string
 	Enabled bool
+	Proxy   serviceProxy
 }
 
 func (p servicePlan) validate() error {
+	if err := p.Proxy.validate(); err != nil {
+		return err
+	}
 	if len(p.Hosts) > 8 || p.Enabled && len(p.Hosts) == 0 {
 		return errors.New("最多监控 8 个域名，开启定时监控需至少选择一个")
 	}
@@ -35,16 +39,18 @@ type serviceSample struct {
 	MS, Code int
 }
 type serviceRow struct {
-	Host         string
-	WiFi, Backup serviceSample
-	Trend        []string
-	failures     int
-	alerted      bool
+	Host            string
+	Primary, Backup serviceSample
+	Trend           []string
+	failures        int
+	alerted         bool
 }
 type serviceReport struct {
+	Proxy    serviceProxy
 	Enabled  bool
 	Rows     []serviceRow
 	Busy     bool
+	Paused   bool
 	Compared bool
 }
 type serviceMonitor struct {
@@ -56,6 +62,8 @@ type serviceMonitor struct {
 
 func serviceStatus(r result) string {
 	switch {
+	case r.Problem == "疑似认证跳转":
+		return "跨站或异常跳转"
 	case r.Unsafe:
 		return r.Problem
 	case r.Code == 401 || r.Code == 403 || r.Code == 429:
@@ -72,7 +80,7 @@ func serviceStatus(r result) string {
 }
 func (s serviceSample) ok() bool { return s.Status == "正常" || s.Status == "重定向" }
 func (row *serviceRow) observe(s serviceSample, manual bool) string {
-	row.WiFi = s
+	row.Primary = s
 	level := "bad"
 	switch {
 	case s.ok():
@@ -93,13 +101,13 @@ func (row *serviceRow) observe(s serviceSample, manual bool) string {
 		row.failures = 0
 		if row.alerted && s.ok() {
 			row.alerted = false
-			return row.Host + " · Wi-Fi 访问恢复"
+			return "访问恢复"
 		}
 	} else {
 		row.failures++
 		if row.failures >= 2 && !row.alerted {
 			row.alerted = true
-			return row.Host + " · Wi-Fi 连续异常 · " + s.Status
+			return "连续异常 · " + s.Status
 		}
 	}
 	return ""
@@ -133,6 +141,8 @@ func (d *Desk) Services() serviceReport {
 	defer e.op.Unlock()
 	r := e.services.serviceReport
 	r.Enabled = e.cfg.Watch.Enabled
+	r.Proxy = e.cfg.Watch.Proxy
+	r.Paused = servicesPaused(e.state().Net, r.Proxy.Mode != "", e.sw.held != nil)
 	r.Rows = slices.Clone(r.Rows)
 	for i := range r.Rows {
 		r.Rows[i].Trend = slices.Clone(r.Rows[i].Trend)
@@ -158,7 +168,7 @@ func (d *Desk) SaveServices(p servicePlan) error {
 	if err := saveJSON(e.configPath(), cfg); err != nil {
 		return err
 	}
-	same := slices.Equal(e.cfg.Watch.Hosts, p.Hosts)
+	same := e.cfg.Watch.Proxy == p.Proxy && slices.Equal(e.cfg.Watch.Hosts, p.Hosts)
 	e.cfg = cfg
 	if same {
 		e.stopServices()
@@ -179,8 +189,18 @@ func (d *Desk) CheckServices(compare bool) error {
 		return errors.New("暂时无法检测，请检查服务列表或稍后重试")
 	}
 	n := e.sw.current()
+	if e.cfg.Watch.Proxy.Mode != "" && (compare || !proxyWiFi(n) || e.sw.held != nil) {
+		return errors.New("代理检测需要 Wi-Fi 为默认出口，双线对比请切回网卡直连")
+	}
 	e.beginServices(n, true, compare)
 	return nil
+}
+
+func servicesPaused(n network, proxy, owned bool) bool {
+	if !proxy {
+		return n.Guard != ""
+	}
+	return owned || !proxyWiFi(n) || (n.Guard != "" && n.Guard != localProxyGuard)
 }
 
 // Start under e.op, then release it for the entire network round.
@@ -189,8 +209,9 @@ func (e *engine) beginServices(n network, manual, compare bool) {
 	if m.Busy || e.closed || e.suspended {
 		return
 	}
+	proxy := e.cfg.Watch.Proxy
 	if !manual {
-		if n.Guard != "" {
+		if servicesPaused(n, proxy.Mode != "", e.sw.held != nil) {
 			e.stopServices()
 			return
 		}
@@ -207,6 +228,11 @@ func (e *engine) beginServices(n network, manual, compare bool) {
 	run := m.probe
 	if run == nil {
 		run = request
+	}
+	label := "Wi-Fi"
+	if proxy.Mode != "" {
+		run = proxy.request
+		label = "代理"
 	}
 	hosts := e.cfg.Watch.Hosts
 	go func() {
@@ -245,7 +271,7 @@ func (e *engine) beginServices(n network, manual, compare bool) {
 			row := &m.Rows[i]
 			row.Backup = pair[1]
 			if msg := row.observe(pair[0], manual); msg != "" && e.cfg.Notify && e.notify != nil {
-				go e.notify(msg)
+				go e.notify(row.Host + " · " + label + " " + msg)
 			}
 		}
 		e.publish(e.state())

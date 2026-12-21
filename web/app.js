@@ -312,17 +312,22 @@ function renderAssurance(s) {
     ? `${s.Route} · 已接管 ${Math.max(0, Math.floor((now-s.BackupSince)/60))} 分钟`
     : `${s.Route} · 连接复查`;
   $("verifyTime").textContent = r.Busy ? "正在复查…" : r.At ? when(r.At, true) : "等待检测";
-  $("verifyWeb").textContent = r.Web;
+  const web = $("verifyWeb");
+  web.textContent = r.Web;
+  web.hidden = !r.Web;
+  const ratio = /^HTTPS (\d+)\/(\d+)$/.exec(r.Web);
+  web.dataset.level = r.WebFailed ? "bad" : ratio && ratio[1] !== ratio[2] ? "partial" : "ok";
   $("muteReminder").hidden = !s.Owned || !s.Config.Notify;
   $("muteReminder").disabled = s.MutedUntil > now;
   $("muteReminder").textContent = s.MutedUntil > now ? "提醒已静默" : "静默 1 小时";
-  $("tunnelStatus").textContent = s.Config.TunnelWatch
-    ? ["Tailscale", t.State || "等待检测", t.Relays && `DERP ${t.Relays}`, r.Repair].filter(Boolean).join("  ·  ") : "";
-  $("peerResults").replaceChildren(...(t.Peers || []).map(p => {
-    const el = document.createElement("span");
-    el.textContent = `${p.OK ? "✓" : "!"} ${p.Name}  ${p.Path}`;
-    return el;
-  }));
+  $("tunnelStatus").innerHTML = s.Config.TunnelWatch
+    ? `<b>Tailscale</b><span>${esc(t.State || "等待检测")}</span>${t.Relays ? `<small>DERP ${esc(t.Relays)}</small>` : ""}${r.Repair ? `<small>${esc(r.Repair)}</small>` : ""}` : "";
+  $("peerResults").innerHTML = s.Config.TunnelWatch ? (t.Peers || []).map(p => {
+    const [path, time] = p.Path.split(" · ");
+    const ms = time?.match(/^([\d.]+)ms$/);
+    const band = ms ? latencyBand(Math.round(Number(ms[1]))) : "";
+    return `<div class="verifyPeer ${p.OK ? "" : "failed"}"><b title="${esc(p.Name)}">${esc(p.Name)}</b><small>${esc(path)}</small>${time ? `<strong class="pingTime ${band}">${esc(ms ? ms[1]+" ms" : time)}</strong>` : ""}</div>`;
+  }).join("") : "";
 }
 function render() {
   const s = state,
@@ -611,6 +616,8 @@ window.mygo.on("changed", (reason) => {
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) refresh();
 });
-window.addEventListener("focus", refresh);
-setInterval(tick, 1000);
-refresh();
+window.addEventListener("DOMContentLoaded", () => {
+  window.addEventListener("focus", refresh);
+  setInterval(tick, 1000);
+  refresh();
+});

@@ -314,6 +314,9 @@ func (n *network) assess(vpn, proxy string, lookup func(string) string) string {
 	}
 	return ""
 }
+
+const localProxyGuard = "检测到本机代理，未允许代理下切换"
+
 func (n network) protected(cfg settings) network {
 	if n.Guard != "" {
 		return n
@@ -322,7 +325,7 @@ func (n network) protected(cfg settings) network {
 	case n.VPN != "" && !cfg.AllowSplitVPN:
 		n.Guard = n.VPN + " 已连接，未允许分流 VPN 下切换"
 	case n.LocalProxy && !cfg.AllowLocalProxy:
-		n.Guard = "检测到本机代理，未允许代理下切换"
+		n.Guard = localProxyGuard
 	}
 	return n
 }

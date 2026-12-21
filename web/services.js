@@ -9,6 +9,10 @@ const serviceView = (() => {
     revision = 0,
     draft = [],
     pending = false;
+  const pathName = () =>
+    ({ system: "系统代理", http: "HTTP 代理", socks5: "SOCKS5 代理" })[
+      report.Proxy.Mode
+    ] || "Wi-Fi";
   const hosts = () => (report?.Rows || []).map((r) => r.Host);
   const ok = (s) => ["正常", "重定向"].includes(s.Status);
   function line(label, s) {
@@ -19,10 +23,10 @@ const serviceView = (() => {
         : s.Status === "访问受限"
           ? "limited"
           : "bad";
-    return `<div class="svcLine" data-tone="${tone}"><small>${label}</small><strong>${s.MS || "—"}${s.MS ? "<small> ms</small>" : ""}</strong><span>${esc(s.Status || (label === "Wi-Fi" ? "待检测" : "本轮未测"))}${s.Code ? " · " + s.Code : ""}</span></div>`;
+    return `<div class="svcLine" data-tone="${tone}"><small>${label}</small><strong>${s.MS || "—"}${s.MS ? "<small> ms</small>" : ""}</strong><span>${esc(s.Status || (label !== "备用线路" ? "待检测" : "本轮未测"))}${s.Code ? " · " + s.Code : ""}</span></div>`;
   }
   function card(r) {
-    const a = r.WiFi,
+    const a = r.Primary,
       b = r.Backup,
       diff = Math.abs(a.MS - b.MS);
     let note = "";
@@ -32,16 +36,23 @@ const serviceView = (() => {
         : "耗时相同";
     else if (report.Compared) note = "无法比较耗时";
     const history = r.Trend || [];
-    return `<article class="panel svcCard"><div class="heading"><b>${esc(presets[r.Host] || r.Host)}</b><div class="space"></div><small>${note}</small></div><small>${esc(r.Host)}</small><div class="svcLines">${line("Wi-Fi", a)}${line("备用线路", b)}</div><div class="svcBars" aria-label="最近 ${history.length} 轮 Wi-Fi">${Array.from({ length: 24 }, (_, i) => `<i data-tone="${history[i - 24 + history.length] || "none"}"></i>`).join("")}</div></article>`;
+    return `<article class="panel svcCard"><div class="heading"><b>${esc(presets[r.Host] || r.Host)}</b><div class="space"></div><small>${note}</small></div><small>${esc(r.Host)}</small><div class="svcLines">${line(pathName(), a)}${report.Proxy.Mode ? "" : line("备用线路", b)}</div><div class="svcBars" aria-label="最近 ${history.length} 轮 ${pathName()}">${Array.from({ length: 24 }, (_, i) => `<i data-tone="${history[i - 24 + history.length] || "none"}"></i>`).join("")}</div></article>`;
   }
   function paint() {
     const list = report.Rows || [],
-      at = list[0]?.WiFi.At;
+      at = list[0]?.Primary.At;
+    const proxy = !!report.Proxy.Mode;
+    $("svcBoth").hidden = proxy;
+    $("svcSingle").textContent = proxy ? "检测代理" : "检测 Wi-Fi";
+    $("svcRoute").hidden = !$("svcEditor").hidden;
+    $("svcRoute").textContent = proxy
+      ? `${pathName()} · 仅在 Wi-Fi 为默认出口时检测。代理不可用时不会直连。切回网卡直连可对比双线。`
+      : "通过网卡直连 HTTPS，绕过系统代理。双线对比会使用少量备用流量。结果不参与自动切换。";
     $("svcSchedule").textContent = report.Enabled
       ? state.Config.Monitor
-        ? state.Net.Guard
+        ? report.Paused
           ? "网络保护中 · 已暂停"
-          : "约 5 分钟 · Wi-Fi"
+          : `约 5 分钟 · ${pathName()}`
         : "随监测暂停"
       : "定时检测已关闭";
     $("svcAuto").setAttribute("aria-checked", report.Enabled);
@@ -49,9 +60,10 @@ const serviceView = (() => {
       $(id).disabled =
         pending || report.Busy || !list.length || !$("svcEditor").hidden;
     $("svcEdit").disabled = pending || report.Busy;
+    $("svcResults").hidden = !$("svcEditor").hidden && !list.length;
     $("svcResults").innerHTML = list.length
-      ? `<div class="heading svcSummary"><b>${report.Busy ? "正在检测…" : at ? `Wi-Fi · ${list.filter((r) => ok(r.WiFi)).length}/${list.length} 正常或重定向` : "等待首次检测"}</b><div class="space"></div><small>${at ? when(at, true) : ""}</small></div><div class="svcGrid">${list.map(card).join("")}</div>`
-      : `<div class="healthBlank">尚未添加服务。选择「管理服务」添加要检测的域名。</div>`;
+      ? `<div class="heading svcSummary"><b>${report.Busy ? "正在检测…" : at ? `${pathName()} · ${list.filter((r) => ok(r.Primary)).length}/${list.length} 正常或重定向` : "等待首次检测"}</b><div class="space"></div><small>${at ? when(at, true) : ""}</small></div><div class="svcGrid">${list.map(card).join("")}</div>`
+      : `<div class="healthBlank">尚未添加服务。选择「服务与代理」添加要检测的域名。</div>`;
   }
   async function refresh() {
     if ($("services").hidden) return;
@@ -76,10 +88,24 @@ const serviceView = (() => {
       )
       .join("");
   }
+  function proxyFields() {
+    const mode = $("svcMode").value;
+    $("svcEndpoint").hidden = mode !== "custom";
+    $("svcHint").textContent = mode
+      ? "仅用于服务监控，域名会交给代理。未匹配代理时不直连。更换访问方式将重置趋势。"
+      : "绕过系统代理，可分别验证 Wi-Fi 和备用线路。更换访问方式将重置趋势。";
+  }
+  $("svcMode").onchange = proxyFields;
   function edit(open) {
     $("svcEditor").hidden = !open;
     $("svcEdit").setAttribute("aria-expanded", open);
     draft = hosts();
+    const p = report.Proxy;
+    $("svcMode").value = p.Host ? "custom" : p.Mode;
+    $("svcProtocol").value = p.Host ? p.Mode : "http";
+    $("svcAddress").value = p.Host || "127.0.0.1";
+    $("svcPort").value = p.Port || 7890;
+    proxyFields();
     $("svcHost").value = "";
     $("svcError").textContent = "";
     choices();
@@ -132,14 +158,38 @@ const serviceView = (() => {
     }
   }
   $("svcSave").onclick = () => {
+    const mode = $("svcMode").value;
+    const Proxy =
+      mode === "custom"
+        ? {
+            Mode: $("svcProtocol").value,
+            Host: $("svcAddress").value.trim(),
+            Port: Number($("svcPort").value),
+          }
+        : { Mode: mode };
+    if (
+      mode === "custom" &&
+      (!Proxy.Host ||
+        !Number.isInteger(Proxy.Port) ||
+        Proxy.Port < 1 ||
+        Proxy.Port > 65535)
+    ) {
+      $("svcError").textContent = "请填写代理地址和 1–65535 之间的端口";
+      return;
+    }
     if (add())
       act("SaveServices", {
+        Proxy,
         Hosts: draft,
         Enabled: !!draft.length && report.Enabled,
       });
   };
   $("svcAuto").onclick = () =>
-    act("SaveServices", { Hosts: hosts(), Enabled: !report.Enabled });
+    act("SaveServices", {
+      Hosts: hosts(),
+      Proxy: report.Proxy,
+      Enabled: !report.Enabled,
+    });
   $("svcSingle").onclick = () => act("CheckServices", false);
   $("svcBoth").onclick = () => act("CheckServices", true);
   return { refresh };

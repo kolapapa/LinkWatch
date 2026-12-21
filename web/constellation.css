@@ -177,9 +177,61 @@
 .skySide h2 {
   font-size: clamp(16px, 2cqw, 23px);
 }
-.skySide .skyDevice {
+.skySide .changePeerIcon {
   width: 27%;
   flex-shrink: 0;
+  padding: 0;
+  border-radius: 12px;
+  background: transparent;
+}
+.changePeerIcon:hover {
+  background: var(--sub);
+}
+.skyDevice {
+  cursor: pointer;
+}
+#peerPicker {
+  background: var(--card);
+  color: var(--fg);
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  width: min(540px, 90vw);
+}
+#peerPicker::backdrop {
+  background: #08142066;
+}
+#peerPicker h2 {
+  overflow-wrap: anywhere;
+}
+.peerKinds {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 16px;
+}
+.peerKinds button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2px;
+  background: var(--bg);
+  color: var(--fg);
+  padding: 10px 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 12px;
+}
+.peerKinds button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--sub);
+}
+.peerKinds svg.dev {
+  display: block;
+  width: 80px;
+  height: 64px;
+  margin: 0 auto 6px;
 }
 .skySide .text {
   font-size: 12px;
@@ -517,7 +569,7 @@
   font-variant-numeric: tabular-nums;
 }
 .pingTime.normal {
-  color: #1964ae;
+  color: var(--green);
 }
 .pingTime.elevated {
   color: #896500;
@@ -527,9 +579,6 @@
 }
 .pingTime.severe {
   color: var(--red);
-}
-[data-theme="aurora"] .pingTime.normal {
-  color: #79c3ff;
 }
 [data-theme="aurora"] .pingTime.elevated {
   color: #f2d36a;

@@ -112,17 +112,44 @@ const constellation = (() => {
   function position(x, y) {
     return `left:${x / 7.54}%;top:${y / 4.75}%`;
   }
+  const peerLabels = {
+    mbp: "MacBook",
+    mini: "Mac mini",
+    phone: "手机",
+    router: "路由器",
+    f50pro: "F50 Pro",
+    f50: "F50",
+    u60pro: "U60 Pro",
+    v50: "V50",
+    dongle: "有线网卡",
+    cpe: "5G CPE",
+  };
+  function guess(p) {
+    if (!p) return devKind("mac");
+    if (/ios|android|iphone/i.test(p.OS)) return "phone";
+    if (/linux|nas/i.test(p.OS)) return "cpe";
+    return /windows/i.test(p.OS) ? "mbp" : "mini";
+  }
   function art(p) {
+    const kind = state.Config.PeerIcons?.[p?.ID || "@self"];
     return device(
-      /ios|android|iphone/i.test(p.OS)
-        ? "phone"
-        : /linux|nas/i.test(p.OS)
-          ? "cpe"
-          : /windows/i.test(p.OS)
-            ? "mbp"
-            : "mini",
+      Object.hasOwn(peerLabels, kind) ? kind : guess(p),
       "skyDevice",
     );
+  }
+  function pickIcon(p, save) {
+    const id = p?.ID || "@self",
+      dialog = $("peerPicker");
+    const chosen = state.Config.PeerIcons?.[id] || "";
+    dialog.innerHTML = `<div class="heading"><h2>${esc(p?.Name || "这台 Mac")} · 设备图标</h2><div class="space"></div><button class="text" data-close>关闭</button></div><div class="peerKinds">${["", ...Object.keys(peerLabels)].map((k) => `<button data-kind="${k}" aria-pressed="${chosen === k}">${device(k || guess(p))}${k ? peerLabels[k] : "自动识别"}</button>`).join("")}</div>`;
+    dialog.onclick = async (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      dialog.close();
+      if (b.dataset.kind !== undefined && b.dataset.kind !== chosen)
+        await save(id, b.dataset.kind);
+    };
+    dialog.showModal();
   }
   function timeText(us) {
     return us ? `${us < 1000 ? "<1" : Math.round(us / 1000)} ms` : "超时";
@@ -200,7 +227,7 @@ const constellation = (() => {
             : "—",
         ],
       ];
-    return `<div class="skySide"><div class="spread"><strong>${esc(p.Online ? p.Path : "离线")}</strong>${star("peer", p.ID)}</div><div class="identity">${art(p)}<div><h2>${esc(p.Name)}</h2><small>${esc(p.OS)} · ${p.Online ? "在线" : p.Seen ? "上次在线 " + when(p.Seen, true) : "离线"}</small></div></div><div class="spread"><button class="text" data-copy="${esc(p.IP)}" title="复制 IP">${esc(p.IP)} ⧉</button>${p.DNS ? `<button class="text" data-copy="${esc(p.DNS)}">复制域名</button>` : ""}</div><div class="chartHead spread"><b>${latest(p)}</b><small>最近 ${samples.length} 次 Ping</small></div>${chart(p)}<small>${esc(pings.get(p.ID) || (last ? when(last.At, true) + " · " + last.Path : "仅统计本次运行的样本"))}</small><div class="facts" title="抖动为相邻成功样本延迟差的绝对值均值。超时率只统计明确超时或有响应的 Ping。">${facts.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join("")}</div><button class="primary" data-ping="${esc(p.ID)}" ${p.Online ? "" : "disabled"}>${icon("pulse")} Ping 测试</button></div>`;
+    return `<div class="skySide"><div class="spread"><strong>${esc(p.Online ? p.Path : "离线")}</strong>${star("peer", p.ID)}</div><div class="identity"><button class="changePeerIcon" data-icon-peer="${esc(p.ID)}" title="更换设备图标" aria-label="更换设备图标">${art(p)}</button><div><h2>${esc(p.Name)}</h2><small>${esc(p.OS)} · ${p.Online ? "在线" : p.Seen ? "上次在线 " + when(p.Seen, true) : "离线"}</small></div></div><div class="spread"><button class="text" data-copy="${esc(p.IP)}" title="复制 IP">${esc(p.IP)} ⧉</button>${p.DNS ? `<button class="text" data-copy="${esc(p.DNS)}">复制域名</button>` : ""}</div><div class="chartHead spread"><b>${latest(p)}</b><small>最近 ${samples.length} 次 Ping</small></div>${chart(p)}<small>${esc(pings.get(p.ID) || (last ? when(last.At, true) + " · " + last.Path : "仅统计本次运行的样本"))}</small><div class="facts" title="抖动为相邻成功样本延迟差的绝对值均值。超时率只统计明确超时或有响应的 Ping。">${facts.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join("")}</div><button class="primary" data-ping="${esc(p.ID)}" ${p.Online ? "" : "disabled"}>${icon("pulse")} Ping 测试</button></div>`;
   }
   function map(peers, total, online) {
     const nodes = [...peers.map((p, i) => [p, i]), [null, 3]];
@@ -210,8 +237,8 @@ const constellation = (() => {
       <button class="skyCount" data-view="devices"><b>${online}</b> / ${total} 在线　›</button>${nodes
         .map(([p, i]) => {
           const [x, y, w] = slots[i];
-          return `<button class="skyNode ${selected === i ? "chosen" : ""}" data-slot="${i}" style="${position(x, y)};width:${w / 7.54}%" ${p ? `data-peer="${esc(p.ID)}" aria-pressed="${selected === i}"` : "disabled"}>
-            ${p ? art(p) : device("mac", "skyDevice")}
+          return `<button class="skyNode ${selected === i ? "chosen" : ""}" data-slot="${i}" style="${position(x, y)};width:${w / 7.54}%" ${p ? `data-peer="${esc(p.ID)}" aria-pressed="${selected === i}"` : 'data-icon-peer="@self" aria-label="更换这台 Mac 的图标"'}>
+            ${art(p)}
             <span>${p ? esc(p.Name) : "这台 Mac"}</span>${p ? delay(p) : ""}</button>`;
         })
         .join(
@@ -257,5 +284,5 @@ const constellation = (() => {
     prepare();
     return `<div class="skyDiagnostic"><svg class="skyArt" viewBox="0 0 754 475" preserveAspectRatio="xMidYMid slice">${landscape()}</svg>${content}</div>`;
   }
-  return { peersView, diagnostic, paintDots };
+  return { peersView, diagnostic, paintDots, pickIcon };
 })();

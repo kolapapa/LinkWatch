@@ -67,6 +67,29 @@ func TestEventStorage(t *testing.T) {
 		t.Fatal("shared slice")
 	}
 }
+func TestPeerIcons(t *testing.T) {
+	_, sw := fixture(t)
+	e, err := openEngine(*sw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := Desk{app: e}
+	if d.SetPeerIcon("d1", "bad") == nil || d.SetPeerIcon("", "mini") == nil {
+		t.Fatal("invalid icon or ID")
+	}
+	if err := d.SetPeerIcon("d1", "mbp"); err != nil {
+		t.Fatal(err)
+	}
+	previous := e.state().Config.PeerIcons
+	again, err := openEngine(*sw)
+	if err != nil || again.cfg.PeerIcons["d1"] != "mbp" {
+		t.Fatal("icon persistence", err)
+	}
+	if err := d.SetPeerIcon("d1", ""); err != nil || e.state().Config.PeerIcons != nil || previous["d1"] != "mbp" {
+		t.Fatal("reset icon", err)
+	}
+}
+
 func TestPinSelection(t *testing.T) {
 	e, _, _, _ := scenario(t)
 	e.tunnelPreview = &tunnelPanel{Devices: []tunnelDevice{{ID: "id1"}}, Regions: []region{{Code: "custom"}}}

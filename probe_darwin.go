@@ -321,6 +321,14 @@ func webRequest(ctx context.Context, l link, t Target, r result, host, ip string
 	}
 	defer resp.Body.Close()
 	r.MS = elapsed(start)
+	r = classifyWebResponse(r, resp, host)
+	if resp.TLS != nil && !r.Unsafe && r.Problem == "" {
+		r.verifiedIP = ip
+	}
+	return r
+}
+
+func classifyWebResponse(r result, resp *http.Response, host string) result {
 	r.Code = resp.StatusCode
 	switch {
 	case r.Code >= 200 && r.Code < 300 || r.Code == 403:
@@ -333,9 +341,6 @@ func webRequest(ctx context.Context, l link, t Target, r result, host, ip string
 		}
 	default:
 		r.Problem = fmt.Sprintf("HTTP %d", r.Code)
-	}
-	if resp.TLS != nil && !r.Unsafe && r.Problem == "" {
-		r.verifiedIP = ip
 	}
 	return r
 }

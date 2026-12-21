@@ -212,19 +212,28 @@
         <div class="heading svcTools">
           <button id="svcAuto" disabled role="switch" aria-label="定时检测服务" aria-checked="false"></button>
           <span id="svcSchedule"></span><div class="space"></div>
-          <button class="text" id="svcEdit" aria-expanded="false">管理服务</button>
+          <button class="text" id="svcEdit" aria-expanded="false">服务与代理</button>
           <button class="outline" id="svcSingle" disabled>检测 Wi-Fi</button>
           <button class="primary" id="svcBoth" disabled>双线对比</button>
         </div>
-        <p class="svcNote">通过网卡直连 HTTPS，绕过系统代理。双线对比会使用少量备用流量。结果不参与自动切换。</p>
+        <p class="svcNote" id="svcRoute"></p>
         <article class="panel" id="svcEditor" hidden>
           <div class="heading"><h2>选择服务</h2><div class="space"></div><small>最多 8 个 · 更改列表会清空本页样本</small></div>
+          <div class="svcProxy">
+            <label>访问方式<select id="svcMode"><option value="">网卡直连</option><option value="system">系统代理</option><option value="custom">自定义代理</option></select></label>
+            <div id="svcEndpoint" hidden>
+              <label>协议<select id="svcProtocol"><option value="http">HTTP</option><option value="socks5">SOCKS5</option></select></label>
+              <label>代理地址<input id="svcAddress" placeholder="127.0.0.1" maxlength="253" spellcheck="false" /></label>
+              <label>端口<input id="svcPort" type="number" min="1" max="65535" placeholder="7890" /></label>
+            </div>
+          </div>
+          <p class="svcNote" id="svcHint"></p>
           <div id="svcChoices"></div>
           <form id="svcForm"><input id="svcHost" placeholder="自定义域名，如 example.com" aria-label="自定义域名" maxlength="253" autocapitalize="off" spellcheck="false"/><button class="outline">添加</button></form>
           <div class="heading"><small id="svcError" role="alert"></small><div class="space"></div><button class="text" id="svcCancel">取消</button><button class="primary" id="svcSave">保存服务</button></div>
         </article>
         <div id="svcResults" aria-live="polite"></div>
-        <p class="svcNote">趋势从左到右展示本次运行最近 24 轮 Wi-Fi 样本。开启系统通知后，连续两轮定时异常和恢复时提醒。</p>
+        <p class="svcNote">趋势从左到右展示本次运行最近 24 轮当前访问方式的样本。开启系统通知后，连续两轮定时异常和恢复时提醒。</p>
         </div>
         <div id="healthContent" aria-live="polite">正在读取本地记录…</div>
         <div id="usage" hidden>
@@ -577,6 +586,7 @@
         </article>
       </section>
     </main>
+    <dialog id="peerPicker" aria-label="更换设备图标"></dialog>
     <dialog id="options" aria-label="编辑策略草稿">
       <div class="heading optionsTop">
         <div class="segment">

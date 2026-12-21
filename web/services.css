@@ -101,7 +101,37 @@
   background: var(--sub);
   border-color: var(--accent);
 }
-#svcHost {
+.svcLines:has(.svcLine:only-child) {
+  grid-template-columns: 1fr;
+}
+.svcProxy,
+#svcEndpoint:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+#svcEndpoint {
+  flex: 1;
+}
+.svcProxy label {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 12px;
+}
+#svcEndpoint label:nth-child(2) {
+  flex: 1;
+  min-width: 120px;
+}
+#svcPort {
+  width: 90px;
+}
+#svcAddress {
+  width: 100%;
+  min-width: 0;
+}
+#svcHost,
+.svcProxy input {
   flex: 1;
   background: var(--bg);
   border: 1px solid var(--line);
