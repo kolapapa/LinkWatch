@@ -218,7 +218,15 @@ func TestMain(m *testing.M) {
 				}
 				eval(`document.querySelector('nav [data-tab=tunnel]').click()`)
 				eval(`document.querySelector('[data-view=map]').click()`)
-				if !wait(`all('#tsBody .skyTile').length===3 && all('.skyWire.direct').length===1 && all('.skyWire.relay').length===1 && all('.skyWire.idle').length===1 && all('.skyWire .moving').length===2 && !!document.querySelector('.skyChart') && $('tunnel').scrollWidth<=$('tunnel').clientWidth+1`) || !screenshot(w, themes[id]+"-map") {
+				if !wait(`all('#tsBody .skyTile').length===3 && all('.skyWire.direct').length===1 && all('.skyWire.relay').length===1 && all('.skyWire.idle').length===1 && all('.skyWire .moving').length===2 && !!document.querySelector('.skyChart') && $('tunnel').scrollWidth<=$('tunnel').clientWidth+1`) {
+					return
+				}
+				if !wait(`!!document.querySelector('.skyScene canvas') && all('.skyNode .skyDelay').length===3 &&
+					Array.from(document.querySelectorAll('.skyWire .moving')).every(flow => {
+						const fade = flow.parentElement.querySelector('linearGradient');
+						const end = fade?.lastElementChild;
+						return end?.getAttribute('stop-opacity')==='0' && end.offset.baseVal < 1 && flow.getAttribute('stroke')==='url(#'+fade.id+')';
+					})`) || !screenshot(w, themes[id]+"-map") {
 					return
 				}
 				eval(`document.querySelector('[data-view=devices]').click();document.querySelector('.skyTile[data-peer=d2]').click()`)

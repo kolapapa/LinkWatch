@@ -188,6 +188,8 @@ const networkView = (() => {
     }
     const scroll = $("tsBody").querySelector(".catalog")?.scrollTop;
     $("tsBody").innerHTML = html;
+    const dots = $("tsBody").querySelector(".skySurface canvas");
+    if (dots) constellation.paintDots(dots);
     if (scroll && view === "devices" && $("tsBody").querySelector(".catalog"))
       $("tsBody").querySelector(".catalog").scrollTop = scroll;
     all("#tunnel button").forEach((b) => {

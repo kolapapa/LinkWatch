@@ -6,8 +6,8 @@
 <key>CFBundleExecutable</key><string>LinkWatch</string>
 <key>CFBundleIdentifier</key><string>local.linkwatch.macos</string>
 <key>CFBundleIconFile</key><string>Icon</string>
-<key>CFBundleShortVersionString</key><string>0.17.2</string>
-<key>CFBundleVersion</key><string>28</string>
+<key>CFBundleShortVersionString</key><string>0.17.3</string>
+<key>CFBundleVersion</key><string>29</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSUIElement</key><true/>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
