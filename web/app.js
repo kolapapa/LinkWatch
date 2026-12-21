@@ -555,18 +555,34 @@ $("check").onclick = () => {
 $("export").onclick = () => run("Export");
 $("clear").onclick = () => run("Clear");
 
-async function updateStatus() {
+function renderUpdate(u) {
   const button = $("updateAction");
+  const bar = $("updateProgress");
+  const transfer = u.Phase === "busy" && u.Total > 0;
+  bar.hidden = !transfer;
+  let message = u.Message;
+  let action = { ready: "重启并安装", available: "下载更新", busy: "检查中…" }[u.Phase];
+  if (transfer) {
+    bar.max = u.Total;
+    bar.value = u.Downloaded;
+    const mb = (bytes) => (bytes / 1e6).toFixed(2);
+    message += ` · ${mb(bar.value)} / ${mb(bar.max)} MB`;
+    action = `${Math.floor((bar.value * 100) / bar.max)}%`;
+  } else if (u.Phase === "busy" && u.Version) {
+    action = "连接中…";
+  }
+  $("updateMessage").textContent = message;
+  button.textContent = action || "检查更新";
+  button.disabled = ["disabled", "busy"].includes(u.Phase) || state?.Owned;
+  document.querySelector('[data-setting="autoUpdate"]').disabled =
+    u.Phase === "disabled";
+}
+let updateRequest = 0;
+async function updateStatus() {
+  const id = ++updateRequest;
   try {
     const u = await window.mygo.call("Updates.Status");
-    $("updateMessage").textContent = u.Message;
-    button.textContent =
-      { ready: "重启并安装", available: "下载更新", busy: "更新中…" }[
-        u.Phase
-      ] || "检查更新";
-    button.disabled = ["disabled", "busy"].includes(u.Phase) || state?.Owned;
-    document.querySelector('[data-setting="autoUpdate"]').disabled =
-      u.Phase === "disabled";
+    if (id === updateRequest) renderUpdate(u);
   } catch (err) {
     toast(String(err));
   }
@@ -588,7 +604,9 @@ window.mygo.on("navigate", (page) => {
   refresh();
 });
 window.mygo.on("changed", (reason) => {
-  if (!document.hidden) reason === "update" ? updateStatus() : refresh();
+  if (document.hidden) return;
+  if (reason === "update" || reason === "download") updateStatus();
+  else refresh();
 });
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) refresh();

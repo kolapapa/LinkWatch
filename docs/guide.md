@@ -121,7 +121,7 @@ Wi-Fi 和备用线路各自使用近 1 小时正常巡检的主检测耗时中�
 
 检查使用系统代理访问 GitHub Releases 的稳定版更新清单，不上传设置、网卡信息或探测记录。应用用内置的 Ed25519 公钥校验归档、应用标识、平台和目标版本。下载失败或验签失败会保留当前版本。更新就绪后，菜单的「更新」会显示蓝点。正常退出时安装，关闭主窗口不会退出应用。也可在软件更新页选择「重启并安装」，请先保存策略草稿。
 
-关闭自动更新后仍可手动检查，发现新版本后再点「下载更新」。已经验证就绪的更新仍会在退出时安装。修改此偏好不会重置巡检轮次或修改自动切换设置。
+自动和手动下载都在「软件更新」中显示进度条、已下载大小、总大小和百分比。到达 100% 后，等待「正在验证」变为「已验证」再重启安装。关闭自动更新后仍可手动检查，发现新版本后再点「下载更新」。已经验证就绪的更新仍会在退出时安装。修改此偏好不会重置巡检轮次或修改自动切换设置。
 
 ## 交互式切换策略
 
@@ -184,6 +184,7 @@ go mod verify
 go vet ./...
 go test -tags mygo_updates -race -count=1 ./...
 LINKWATCH_LIVE=1 go test -run LiveReadOnly -count=1 -v .
+LINKWATCH_UI_TEST=1 LINKWATCH_UI_PAGE=updates go test -count=1 -v .  # 模拟下载与验证，不安装更新
 LINKWATCH_UI_TEST=1 LINKWATCH_UI_PAGE=tunnel go test -count=1 -v .  # 仅验证 Tailscale 界面
 LINKWATCH_UI_TEST=1 go test -count=1 -v .
 ```

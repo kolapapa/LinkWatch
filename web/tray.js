@@ -347,6 +347,8 @@ document.addEventListener("click", async (e) => {
       refresh();
   }
 });
-window.mygo.on("changed", refresh);
+window.mygo.on("changed", (reason) => {
+  if (reason !== "download") refresh();
+});
 refresh();
 sample();

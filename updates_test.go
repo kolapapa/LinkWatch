@@ -35,6 +35,23 @@ func TestUpdatePreference(t *testing.T) {
 	}
 }
 
+func TestDownloadProgress(t *testing.T) {
+	for _, step := range []struct {
+		n, total int64
+		message  string
+	}{
+		{0, 0, "正在下载 v1.2.3"},
+		{63, 100, "正在下载 v1.2.3"},
+		{100, 100, "正在验证 v1.2.3"},
+		{1, 500, "正在下载 v1.2.3"},
+	} {
+		v := downloadState("1.2.3", step.n, step.total)
+		if v.Phase != "busy" || v.Message != step.message || v.Version != "1.2.3" || v.Downloaded != step.n || v.Total != step.total {
+			t.Fatal(v)
+		}
+	}
+}
+
 func TestUpdateGuards(t *testing.T) {
 	s := snapshot{Config: settings{AutoUpdate: true, Monitor: true}, Net: network{Default: "en0", WiFi: link{Device: "en0"}, USB: link{Device: "en8"}}, WiFi: check{State: good}}
 	if !canDownload(s, true) {

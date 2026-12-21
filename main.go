@@ -132,7 +132,7 @@ func (d *Desk) Export() error {
 	}
 	return errors.Join(writeCSV(f, rows), f.Close())
 }
-func runUI(e *engine) {
+func runUI(e *engine, updates *Updates) {
 	e.usage.read = readCounters
 	exe, _ := os.Executable()
 	home, _ := os.UserHomeDir()
@@ -141,7 +141,6 @@ func runUI(e *engine) {
 	d := &Desk{e}
 	mygo.Bind(d)
 	panel := &Panel{desk: d, traffic: meter{read: readCounters}}
-	updates := &Updates{app: e}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	mygo.Bind(panel)
@@ -238,5 +237,5 @@ func main() {
 		log.Fatal(err)
 	}
 	e.live = true
-	runUI(e)
+	runUI(e, &Updates{app: e})
 }

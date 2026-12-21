@@ -13,6 +13,7 @@ import (
 
 type updateState struct {
 	Phase, Version, Message string
+	Downloaded, Total       int64
 }
 
 type Updates struct {
@@ -112,10 +113,25 @@ func (u *Updates) start(ctx context.Context, automatic bool) error {
 	up := u.pending
 	u.status = updateState{Phase: "busy", Message: "正在检查更新…"}
 	if up != nil {
-		u.status.Message = "正在下载并验证 v" + up.Version + "…"
+		u.status = downloadState(up.Version, 0, 0)
 	}
 	go u.run(ctx, up, automatic)
 	return nil
+}
+
+func downloadState(version string, downloaded, total int64) updateState {
+	message := "正在下载 v" + version
+	if total > 0 && downloaded >= total {
+		message = "正在验证 v" + version
+	}
+	return updateState{Phase: "busy", Version: version, Message: message, Downloaded: downloaded, Total: total}
+}
+
+func (u *Updates) progress(version string, n, total int64) {
+	u.mu.Lock()
+	u.status = downloadState(version, n, total)
+	u.mu.Unlock()
+	changed.Broadcast("download")
 }
 
 func (u *Updates) run(ctx context.Context, up *mygo.Update, automatic bool) {
@@ -134,7 +150,10 @@ func (u *Updates) run(ctx context.Context, up *mygo.Update, automatic bool) {
 			if !u.allowed(automatic) {
 				err = context.Canceled
 			} else {
-				err = up.Install(ctx, nil)
+				u.progress(up.Version, 0, 0)
+				err = up.Install(ctx, func(n, total int64) {
+					u.progress(up.Version, n, total)
+				})
 			}
 			if err == nil {
 				out.Phase = "ready"

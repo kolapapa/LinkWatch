@@ -58,6 +58,7 @@ func TestMain(m *testing.M) {
 	}
 	e.tunnelPreview.Devices[1].Samples = []pingSample{{At: time.Now().Unix(), US: 143000, Path: "中继 bj"}}
 	e.sw.apply = func([]service, []service) error { panic("unexpected network mutation in UI test") }
+	updates := &Updates{app: e}
 	ok := make(chan bool, 1)
 	mygo.App.SetName("LinkWatch Test")
 	flyouts := make(chan *mygo.Window, 2)
@@ -157,6 +158,42 @@ func TestMain(m *testing.M) {
 				eval(`document.querySelector('[data-view=map]').click();document.querySelector('.skyTile[data-peer=d1]').click()`)
 
 				return true
+			}
+			if os.Getenv("LINKWATCH_UI_PAGE") == "updates" {
+				w.SetSize(1080, 754)
+				w.Show()
+				eval(`document.querySelector('nav [data-tab=prefs]').click();$('updates').scrollIntoView({block:'center'})`)
+				if !wait(`!$('prefs').hidden && !!$('updateMessage').textContent && !document.hidden`) {
+					return
+				}
+				updates.progress("0.18.1", 0, 0)
+				if !wait(`$('updateProgress').hidden && $('updateAction').textContent==='连接中…'`) {
+					return
+				}
+				updates.progress("0.18.1", 3150000, 5000000)
+				if !wait(`$('updateProgress').position===0.63 && $('updateProgress').offsetWidth>0 && $('updateAction').disabled && $('updateAction').textContent==='63%' && $('updateMessage').textContent.includes('3.15 / 5.00 MB')`) {
+					return
+				}
+				for _, theme := range themes {
+					eval(`document.documentElement.dataset.theme='` + theme + `';$('updates').scrollIntoView({block:'center'})`)
+					if !screenshot(w, theme+"-download") {
+						return
+					}
+				}
+				w.SetSize(830, 610)
+				updates.progress("0.18.1", 5000000, 5000000)
+				if !wait(`innerWidth<=830 && $('updates').scrollWidth<=$('updates').clientWidth && $('updateAction').disabled && $('updateAction').textContent==='100%' && $('updateMessage').textContent.includes('正在验证')`) || !screenshot(w, "small-verify") {
+					return
+				}
+				updates.mu.Lock()
+				updates.status = updateState{Phase: "ready", Message: "已验证 v0.18.1，退出时自动安装"}
+				updates.mu.Unlock()
+				changed.Broadcast("update")
+				if !wait(`$('updateProgress').hidden && $('updateAction').textContent==='重启并安装' && !$('updateAction').disabled`) {
+					return
+				}
+				ok <- true
+				return
 			}
 			if os.Getenv("LINKWATCH_UI_PAGE") == "tunnel" {
 				w.SetSize(1080, 754)
@@ -757,7 +794,7 @@ func TestMain(m *testing.M) {
 			ok <- true
 		}()
 	})
-	runUI(e)
+	runUI(e, updates)
 	os.RemoveAll(dir)
 	select {
 	case <-ok:
