@@ -39,8 +39,9 @@ type settings struct {
 	// Aliases maps macOS network service names to names shown in LinkWatch.
 	Aliases map[string]string `json:",omitempty"`
 	// Icons maps service names to the illustration picked for them.
-	Icons     map[string]string `json:",omitempty"`
-	PeerIcons map[string]string `json:",omitempty"`
+	Icons       map[string]string `json:",omitempty"`
+	PeerIcons   map[string]string `json:",omitempty"`
+	PeerAliases map[string]string `json:",omitempty"`
 	Rules
 }
 

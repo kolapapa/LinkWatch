@@ -42,6 +42,15 @@ func outsideApplications(exe, home string) bool {
 
 func (d *Desk) State() snapshot {
 	s := d.app.state()
+	if len(s.Config.PeerAliases) > 0 {
+		peers := slices.Clone(s.Verify.Tunnel.Peers)
+		for i, p := range peers {
+			if alias := s.Config.PeerAliases[p.peerID]; alias != "" {
+				peers[i].Name = alias
+			}
+		}
+		s.Verify.Tunnel.Peers = peers
+	}
 	s.Login = mygo.App.OpenAtLogin()
 	s.Mac = macKind()
 	s.Version = versionLabel()

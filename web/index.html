@@ -586,7 +586,23 @@
         </article>
       </section>
     </main>
-    <dialog id="peerPicker" aria-label="更换设备图标"></dialog>
+    <dialog id="peerPicker" aria-labelledby="peerTitle">
+      <form id="peerForm">
+        <div class="heading">
+          <h2 id="peerTitle" tabindex="-1" autofocus>设备别名与图标</h2>
+          <div class="space"></div>
+          <button type="button" id="peerClose" aria-label="关闭" title="关闭">×</button>
+        </div>
+        <label for="peerAlias">本机别名</label>
+        <input id="peerAlias" type="text" autocomplete="off" spellcheck="false" placeholder="留空使用原名" />
+        <small id="peerOriginal"></small>
+        <div class="peerKinds" role="group" aria-label="设备图标"></div>
+        <div class="heading peerActions">
+          <small role="alert" id="peerError"></small><div class="space"></div>
+          <button class="primary" id="peerSave" type="submit">保存</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="options" aria-label="编辑策略草稿">
       <div class="heading optionsTop">
         <div class="segment">

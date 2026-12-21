@@ -572,6 +572,10 @@ func (e *engine) setBackup(name string) error {
 	return nil
 }
 
+func validAlias(alias string) bool {
+	return utf8.RuneCountInString(alias) <= 24 && strings.IndexFunc(alias, unicode.IsControl) < 0
+}
+
 // setAlias gives a network service a display name inside LinkWatch. An empty
 // alias removes it. macOS settings are left alone.
 func (e *engine) setAlias(name, alias string) error {
@@ -579,7 +583,7 @@ func (e *engine) setAlias(name, alias string) error {
 	if name == "" || len(name) > 256 {
 		return errors.New("没有可命名的网络服务")
 	}
-	if utf8.RuneCountInString(alias) > 24 || strings.IndexFunc(alias, unicode.IsControl) >= 0 {
+	if !validAlias(alias) {
 		return errors.New("别名最多 24 个字符，且不能包含换行等控制字符")
 	}
 	if alias == name {

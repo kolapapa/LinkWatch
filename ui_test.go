@@ -119,21 +119,36 @@ func TestMain(m *testing.M) {
 					})`) || !screenshot(w, themes[id]+"-map") {
 					return false
 				}
-				if id == 1 {
-					eval(`document.querySelector('.skyNode[data-peer=d1] .skyDevice').dispatchEvent(new MouseEvent('click',{bubbles:true}))`)
-					if !wait(`$('peerPicker').open && !!document.querySelector('#peerPicker [data-kind=mbp]')`) || !screenshot(w, "peer-icons") {
+				if id == 2 {
+					eval(`document.querySelector('.changePeerIcon').click()`)
+					if !wait(`$('peerPicker').open && document.activeElement===$('peerTitle') && !$('peerClose').matches(':focus-visible')`) || !screenshot(w, "apricot-picker") {
 						return false
 					}
-					eval(`document.querySelector('#peerPicker [data-kind=mbp]').click()`)
-					if !wait(`document.querySelector('.skyNode[data-peer=d1] svg').dataset.dev==='mbp'`) {
+					eval(`$('peerClose').click()`)
+				}
+				if id == 1 {
+					eval(`document.querySelector('.skyNode[data-peer=d1] .skyDevice').dispatchEvent(new MouseEvent('click',{bubbles:true}))`)
+					if !wait(`$('peerPicker').open && document.activeElement===$('peerTitle') && $('peerOriginal').textContent.includes('工作站') && !!document.querySelector('#peerPicker [data-kind=mbp]')`) {
+						return false
+					}
+					eval(`$('peerAlias').value='办公电脑';document.querySelector('#peerPicker [data-kind=mbp]').click()`)
+					if !screenshot(w, "peer-icons") {
+						return false
+					}
+					eval(`$('peerSave').click()`)
+					if !wait(`!$('peerPicker').open && document.querySelector('.skyNode[data-peer=d1] svg').dataset.dev==='mbp' && document.querySelector('.skyNode[data-peer=d1]').innerText.includes('办公电脑')`) || !screenshot(w, "alias-map") {
 						return false
 					}
 					eval(`document.querySelector('[data-view=devices]').click()`)
-					if !wait(`document.querySelector('.catalog [data-peer=d1] svg').dataset.dev==='mbp'`) {
+					if !wait(`document.querySelector('.catalog [data-peer=d1] svg').dataset.dev==='mbp' && document.querySelector('.catalog [data-peer=d1]').innerText.includes('办公电脑')`) {
 						return false
 					}
-					eval(`document.querySelector('.catalog [data-peer=d1] svg').dispatchEvent(new MouseEvent('click',{bubbles:true}));document.querySelector('#peerPicker [data-kind=""]').click()`)
-					if !wait(`!$('peerPicker').open && document.querySelector('.catalog [data-peer=d1] svg').dataset.dev==='mini'`) {
+					eval(`document.querySelector('.catalog [data-peer=d1]').click();document.querySelector('.changePeerIcon').click();$('peerAlias').value='取消修改';$('peerClose').click()`)
+					if !wait(`!$('peerPicker').open && document.querySelector('.skySide h2').textContent==='办公电脑'`) || !screenshot(w, "alias-devices") {
+						return false
+					}
+					eval(`document.querySelector('.catalog [data-peer=d1] svg').dispatchEvent(new MouseEvent('click',{bubbles:true}));$('peerAlias').value='';document.querySelector('#peerPicker [data-kind=""]').click();$('peerSave').click()`)
+					if !wait(`!$('peerPicker').open && document.querySelector('.catalog [data-peer=d1] svg').dataset.dev==='mini' && document.querySelector('.skySide h2').textContent==='工作站'`) {
 						return false
 					}
 				}
@@ -283,6 +298,11 @@ func TestMain(m *testing.M) {
 				if !wait(`!!document.querySelector('.catalog') && $('tunnel').scrollWidth<=$('tunnel').clientWidth+1`) || !screenshot(w, "small-devices") {
 					return
 				}
+				eval(`document.querySelector('.changePeerIcon').click()`)
+				if !wait(`$('peerPicker').open && $('peerPicker').scrollWidth <= $('peerPicker').clientWidth+1 && $('peerSave').getBoundingClientRect().bottom<=innerHeight`) || !screenshot(w, "small-picker") {
+					return
+				}
+				eval(`$('peerClose').click()`)
 				ok <- true
 				return
 			}

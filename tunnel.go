@@ -162,7 +162,7 @@ func checkTunnel(ctx context.Context, last []peerResult, cfg settings) tunnelRep
 	for i, p := range peers {
 		wg.Go(func() {
 			if !p.Online {
-				r.Peers[i] = peerResult{Name: deviceInfo(p).Name, Path: "离线"}
+				r.Peers[i] = peerResult{Name: deviceInfo(p).Name, Path: "离线", peerID: p.ID}
 				return
 			}
 			r.Peers[i] = probePeer(ctx, p)

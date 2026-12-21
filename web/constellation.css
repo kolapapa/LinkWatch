@@ -201,8 +201,54 @@
 #peerPicker::backdrop {
   background: #08142066;
 }
-#peerPicker h2 {
+#peerTitle:focus {
+  outline: none;
+}
+#peerClose {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  padding: 0;
+  font-size: 21px;
+  line-height: 1;
+  background: var(--bg);
+  color: var(--muted);
+}
+#peerClose:hover {
+  background: var(--sub);
+  color: var(--accent);
+}
+#peerForm label {
+  display: block;
+  margin: 14px 0 6px;
+  font-weight: 550;
+}
+#peerAlias {
+  width: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 9px 11px;
+  font: inherit;
+}
+#peerAlias:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+#peerOriginal {
+  display: block;
+  margin-top: 6px;
   overflow-wrap: anywhere;
+}
+.peerActions {
+  margin-top: 14px;
+}
+#peerError {
+  color: var(--red);
+}
+#peerSave {
+  min-width: 84px;
 }
 .peerKinds {
   display: grid;
@@ -229,9 +275,9 @@
 }
 .peerKinds svg.dev {
   display: block;
-  width: 80px;
-  height: 64px;
-  margin: 0 auto 6px;
+  width: 68px;
+  height: 50px;
+  margin: 0 auto 4px;
 }
 .skySide .text {
   font-size: 12px;

@@ -67,25 +67,25 @@ func TestEventStorage(t *testing.T) {
 		t.Fatal("shared slice")
 	}
 }
-func TestPeerIcons(t *testing.T) {
+func TestPeerAppearance(t *testing.T) {
 	_, sw := fixture(t)
 	e, err := openEngine(*sw)
 	if err != nil {
 		t.Fatal(err)
 	}
 	d := Desk{app: e}
-	if d.SetPeerIcon("d1", "bad") == nil || d.SetPeerIcon("", "mini") == nil {
+	if d.SetPeerAppearance("d1", "bad", "") == nil || d.SetPeerAppearance("", "mini", "") == nil || d.SetPeerAppearance("d1", "mini", "a\nb") == nil || d.SetPeerAppearance("d1", "mini", "1234567890123456789012345") == nil {
 		t.Fatal("invalid icon or ID")
 	}
-	if err := d.SetPeerIcon("d1", "mbp"); err != nil {
+	if err := d.SetPeerAppearance("d1", "mbp", "  办公电脑  "); err != nil {
 		t.Fatal(err)
 	}
-	previous := e.state().Config.PeerIcons
+	previous := e.state().Config
 	again, err := openEngine(*sw)
-	if err != nil || again.cfg.PeerIcons["d1"] != "mbp" {
+	if err != nil || again.cfg.PeerIcons["d1"] != "mbp" || again.cfg.PeerAliases["d1"] != "办公电脑" {
 		t.Fatal("icon persistence", err)
 	}
-	if err := d.SetPeerIcon("d1", ""); err != nil || e.state().Config.PeerIcons != nil || previous["d1"] != "mbp" {
+	if err := d.SetPeerAppearance("d1", "", " "); err != nil || e.state().Config.PeerIcons != nil || e.state().Config.PeerAliases != nil || previous.PeerIcons["d1"] != "mbp" || previous.PeerAliases["d1"] != "办公电脑" {
 		t.Fatal("reset icon", err)
 	}
 }

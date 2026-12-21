@@ -229,12 +229,10 @@ const networkView = (() => {
     if (iconID) {
       const peer = panel.Devices?.find(p => p.ID === iconID);
       if (!peer && iconID !== "@self") return;
-      constellation.pickIcon(peer, async (id, kind) => {
-        try {
-          await call("SetPeerIcon", id, kind);
-          await refresh();
-          draw();
-        } catch (error) { toast(String(error)); }
+      constellation.editPeer(peer, async (id, kind, alias) => {
+        await call("SetPeerAppearance", id, kind, alias);
+        await refresh();
+        draw();
       });
       return;
     }

@@ -216,7 +216,11 @@ func (d *Desk) TunnelPanel() tunnelPanel {
 	return p
 }
 
-func (d *Desk) SetPeerIcon(id, kind string) error {
+func (d *Desk) SetPeerAppearance(id, kind, alias string) error {
+	alias = strings.TrimSpace(alias)
+	if !validAlias(alias) {
+		return errors.New("别名最多 24 个字符，且不能包含换行等控制字符")
+	}
 	if id == "" || len(id) > 256 || !(kind == "" || kind == "mini" || kind == "mbp" || kind == "router" || slices.Contains(kinds, kind)) {
 		return errors.New("设备或图标无效")
 	}
@@ -232,6 +236,10 @@ func (d *Desk) SetPeerIcon(id, kind string) error {
 		return err
 	}
 	cfg.PeerIcons = next
+	cfg.PeerAliases, err = withEntry(cfg.PeerAliases, id, alias)
+	if err != nil {
+		return err
+	}
 	if err := saveJSON(e.configPath(), cfg); err != nil {
 		return err
 	}
