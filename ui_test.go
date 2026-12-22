@@ -618,7 +618,11 @@ func TestMain(m *testing.M) {
 					eval(`$('budgetCancel').click()`)
 				}
 				eval(`document.querySelector('[data-health=calendar]').click()`)
-				if !wait(`all('[data-day]').length===90 && all('.hours div').length===24 && $('exportHealth').hidden`) || !screenshot(w, themes[id]+"-calendar") {
+				if !wait(`all('[data-day]').length===90 && all('.hours [data-hour]').length===24 && $('exportHealth').hidden`) || !screenshot(w, themes[id]+"-calendar") {
+					return
+				}
+				eval(`(()=>{const i=all('.hours [data-level=error],.hours [data-level=warn]').at(-1).dataset.hour;document.querySelector('[data-hour="'+i+'"]').click();document.querySelector('[data-hour="'+i+'"]').dispatchEvent(new MouseEvent('mouseover',{bubbles:true}))})()`)
+				if !wait(`document.querySelector('.hours [aria-pressed=true]') && all('.hourDetail .timeline li').length>0 && !$('hourTip').hidden && $('hourTip').querySelectorAll('p').length>0`) || !screenshot(w, themes[id]+"-calendar-hour") {
 					return
 				}
 				eval(`document.querySelector('[data-day]').click()`)

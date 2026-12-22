@@ -3,6 +3,8 @@ const healthCenter = (() => {
     report,
     selected = 0,
     selectedDay = "",
+    selectedHour = -1,
+    hourInfo = [],
     revision = 0,
     limit = 30,
     eventPage = 0;
@@ -129,6 +131,87 @@ const healthCenter = (() => {
               : "none";
     return stat;
   }
+  // Raw rounds survive only 7 days; older hours keep counts alone.
+  function hourDetails(day, hours) {
+    const [y, m, d] = day.split("-").map(Number),
+      cutoff = Date.now() / 1000 - 604800,
+      info = hours.map((h, i) => ({
+        stats: total([h]),
+        bad: [],
+        kept: new Date(y, m - 1, d, i + 1) / 1000 > cutoff,
+      })),
+      start = new Date(y, m - 1, d) / 1000,
+      end = new Date(y, m - 1, d + 1) / 1000;
+    for (const r of rows)
+      if (r.Kind === "巡检" && r.At >= start && r.At < end && r.WiFi?.State !== "ok")
+        info[new Date(r.At * 1000).getHours()].bad.push(r);
+    return info;
+  }
+  // Groups failed voters by problem so one round fits on one line: "超时 baidu.com、qq.com".
+  function reason(r) {
+    const bad = (r.WiFi?.Results || []).filter((x) => !x.Aux && x.Problem);
+    if (!bad.length) return r.Note || r.WiFi?.Diagnostics || "无失败目标记录";
+    const groups = Map.groupBy(bad, (x) => x.Problem);
+    return [...groups]
+      .map(([p, list]) => `${p} ${list.map((x) => x.Site.replace(/^www\./, "")).join("、")}`)
+      .join("；");
+  }
+  const span = (i) => `${String(i).padStart(2, "0")}:00–${String(i).padStart(2, "0")}:59`;
+  function hourTip(b) {
+    const tip = $("hourTip");
+    if (!tip) return;
+    const i = Number(b?.dataset.hour),
+      h = hourInfo[i];
+    if (!h) return (tip.hidden = true);
+    const s = h.stats,
+      list = h.bad.slice(0, 10),
+      problems = new Map();
+    for (const r of h.bad)
+      for (const x of r.WiFi?.Results || [])
+        if (!x.Aux && x.Problem) problems.set(x.Problem, (problems.get(x.Problem) || 0) + 1);
+    const top = [...problems]
+      .sort((a, b) => b[1] - a[1])
+      .map(([p, n]) => `${p} ×${n}`)
+      .join(" · ");
+    const counts = [["正常", s.Good], ["部分可达", s.Partial], ["故障", s.Down], ["未连接", s.Absent], ["未知", s.Unknown]]
+      .filter(([, n]) => n)
+      .map(([k, n]) => `${k} ${n}`)
+      .join(" · ");
+    tip.innerHTML = `<div class="heading"><b>${span(i)}</b><div class="space"></div><small>可用率 ${s.pct}${counts ? ` · ${counts}` : " · 无样本"}</small></div>
+      ${top ? `<small>失败目标次数 · ${esc(top)}</small>` : ""}
+      ${list.length ? `<div class="tipRows">${list.map((r) => `<p>${dot(r.WiFi)}<time>${when(r.At)}</time><b>${esc(labels[r.WiFi?.State] || "未测")}</b><span>${esc(reason(r))}</span><em>备用 ${esc(labels[r.USB?.State] || "未测")}${r.Action ? ` · ${esc(r.Action)}` : ""}</em></p>`).join("")}</div>` : ""}
+      <small>${
+        !h.kept
+          ? "超过 7 天，仅保留小时计数，逐轮明细已清理"
+          : h.bad.length
+            ? `${h.bad.length > list.length ? `另有 ${h.bad.length - list.length} 轮 · ` : ""}点击查看逐轮检测证据`
+            : s.valid - s.Good || s.Unknown
+              ? "明细已不在本地记录中"
+              : "本小时没有异常轮次"
+      }</small>`;
+    tip.hidden = false;
+    const box = tip.offsetParent.getBoundingClientRect(),
+      cell = b.getBoundingClientRect(),
+      left = cell.left - box.left + cell.width / 2 - tip.offsetWidth / 2;
+    tip.style.left = `${Math.max(8, Math.min(left, box.width - tip.offsetWidth - 8))}px`;
+    tip.style.top = `${cell.top - box.top - tip.offsetHeight - 8}px`;
+  }
+  function hourPanel(i) {
+    const h = hourInfo[i];
+    if (!h) return "";
+    const head = (text) =>
+      `<div class="heading"><h3>${span(i)} · ${text}</h3><div class="space"></div>${
+        h.bad.some((r) => report.Events?.some((x) => r.At >= x.Start && r.At <= x.End))
+          ? `<button class="text" data-replay="${h.bad.at(-1).At}">故障复盘</button>`
+          : ""
+      }</div>`;
+    if (!h.kept)
+      return `<section class="hourDetail">${head("仅有计数")}<p>超过 7 天的巡检只保留小时计数，逐轮明细已清理。</p></section>`;
+    const s = h.stats;
+    if (!h.bad.length)
+      return `<section class="hourDetail">${head(s.valid - s.Good || s.Unknown ? "明细缺失" : s.valid ? "无异常" : "无样本")}<p>${s.valid - s.Good || s.Unknown ? "小时计数中有异常，但对应的逐轮记录已不在本地。" : s.valid ? "本小时定时巡检均正常。" : "本小时没有定时巡检样本。"}</p></section>`;
+    return `<section class="hourDetail">${head(`${h.bad.length} 轮异常`)}<ol class="timeline">${h.bad.map((r) => step(r, 0)).join("")}</ol></section>`;
+  }
   function calendar() {
     const now = new Date(),
       days = [];
@@ -142,6 +225,9 @@ const healthCenter = (() => {
     const first = (days[0].d.getDay() + 6) % 7;
     const hrs = report.Days?.[selectedDay] || Array(24).fill(null),
       day = total(hrs);
+    hourInfo = hourDetails(selectedDay, hrs);
+    const latest = hourInfo.findLastIndex((h) => h.kept && h.bad.length),
+      hour = selectedHour >= 0 ? selectedHour : latest;
     const label = (key, s) =>
       `${key} · ${s.valid} 个有效样本 · 可用率 ${s.pct} · ${s.Unknown} 个未知样本`;
     const dataDays = days.filter((d) => d.stats.valid).length;
@@ -149,13 +235,14 @@ const healthCenter = (() => {
     <div class="calendarGrid" style="--weeks:${Math.ceil((90 + first) / 7)}">${["一", "二", "三", "四", "五", "六", "日"].map((d) => `<small>周${d}</small>`).join("")}${"<i></i>".repeat(first)}${days.map(({ key, d, stats: s }) => `<button data-day="${key}" aria-pressed="${key === selectedDay}" data-level="${s.level}" title="${label(key, s)}" aria-label="${label(key, s)}">${d.getDate() === 1 ? `${d.getMonth() + 1}月` : d.getDate()}</button>`).join("")}</div>
     <div class="healthLegend"><span data-level="fine">可用</span><span data-level="warn">部分可达</span><span data-level="error">故障或未连接</span><span data-level="uncertain">仅未知</span><span data-level="none">无样本</span></div></article>
     <article class="dayInfo"><h2>${selectedDay} · 每小时状态</h2><div class="healthMetrics">${metric("可用率", day.pct)}${metric("有效样本", day.valid)}${metric("异常样本", day.valid - day.Good)}${metric("成功接管", day.Takes + " 次")}</div>
-    <div class="hours">${hrs
-      .map((h, i) => {
-        const s = total([h]);
-        return `<div data-level="${s.level}" title="${label(i + ":00", s)}">${String(i).padStart(2, "0")}</div>`;
-      })
-      .join("")}</div>
-    <small>正常 ${day.Good} · 部分可达 ${day.Partial} · 故障 ${day.Down} · 未连接 ${day.Absent} · 未知 ${day.Unknown}</small><p>颜色取时段内最差的有效状态。可用率按正常巡检占有效样本的比例计算，排除未知和手动体检。暂停或休眠时不填补数据。</p></article>`;
+    <div class="hours">${hourInfo
+      .map(
+        ({ stats: s }, i) =>
+          `<button data-hour="${i}" data-level="${s.level}" aria-pressed="${i === hour}" aria-label="${label(span(i), s)}">${String(i).padStart(2, "0")}</button>`,
+      )
+      .join("")}</div><div id="hourTip" class="hourTip" role="tooltip" hidden></div>
+    <small>正常 ${day.Good} · 部分可达 ${day.Partial} · 故障 ${day.Down} · 未连接 ${day.Absent} · 未知 ${day.Unknown}</small><p>颜色取时段内最差的有效状态。可用率按正常巡检占有效样本的比例计算，排除未知和手动体检。暂停或休眠时不填补数据。悬停小时查看异常摘要，点击查看逐轮检测证据；逐轮明细保留 7 天。</p>
+    ${hour >= 0 ? hourPanel(hour) : ""}</article>`;
   }
   function paint() {
     const usage = page === "usage";
@@ -215,10 +302,19 @@ const healthCenter = (() => {
       if (!b) return;
       const d = b.dataset;
       if (d.jump === 'events') return replay();
+      if (d.replay) return replay(Number(d.replay));
+      if (d.hour) {
+        selectedHour = Number(d.hour);
+        paint();
+        document
+          .querySelector(`[data-hour="${selectedHour}"]`)
+          .focus({ preventScroll: true });
+      }
       if (d.health || d.jump) show(d.health || d.jump);
       if (d.examine !== undefined) $("check").click();
       if (d.day) {
         selectedDay = d.day;
+        selectedHour = -1;
         paint();
         document
           .querySelector(`[data-day="${selectedDay}"]`)
@@ -246,6 +342,15 @@ const healthCenter = (() => {
           page === "events",
         );
     };
+    const over = (e) => hourTip(e.target.closest?.("[data-hour]"));
+    const out = (e) => {
+      if (!e.relatedTarget?.closest?.("[data-hour]") && $("hourTip"))
+        $("hourTip").hidden = true;
+    };
+    $("health").addEventListener("mouseover", over);
+    $("health").addEventListener("focusin", over);
+    $("health").addEventListener("mouseout", out);
+    $("health").addEventListener("focusout", out);
   });
   async function replay(at) {
     document.querySelector('nav [data-tab=health]').click();

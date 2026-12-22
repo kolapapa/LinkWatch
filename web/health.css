@@ -190,14 +190,14 @@
   --tone: var(--muted);
 }
 .calendarGrid button,
-.hours div,
+.hours button,
 .healthLegend span:before {
   background: color-mix(in srgb, var(--tone) 23%, var(--card));
   color: var(--fg);
   border-radius: 6px;
 }
 .calendarGrid button,
-.hours div {
+.hours button {
   font-size: 12px;
   height: 100%;
   min-width: 0;
@@ -209,7 +209,8 @@
   color: var(--muted);
   background: var(--bg);
 }
-.calendarGrid button[aria-pressed="true"] {
+.calendarGrid button[aria-pressed="true"],
+.hours button[aria-pressed="true"] {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
   font-weight: 700;
@@ -239,13 +240,78 @@
   gap: 4px;
   margin-bottom: 10px;
 }
+.dayInfo {
+  position: relative;
+}
 .dayInfo .healthMetrics {
   margin: 10px 0;
   padding: 8px 12px;
 }
-.hours div {
-  text-align: center;
+.hours button {
   line-height: 26px;
+}
+.hourTip {
+  position: absolute;
+  z-index: 3;
+  width: min(560px, calc(100% - 16px));
+  padding: 8px 10px;
+  display: grid;
+  gap: 2px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--card) 92%, transparent);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--line);
+  box-shadow: 0 5px 18px #0002;
+  font-size: 12px;
+  pointer-events: none;
+}
+#hourTip :is(small, p, b) {
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#hourTip > .heading {
+  gap: 8px;
+}
+#hourTip > small {
+  color: var(--muted);
+}
+#hourTip .tipRows {
+  display: grid;
+  grid-template-columns: auto auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 8px;
+}
+#hourTip p {
+  display: contents;
+  color: var(--fg);
+}
+#hourTip p b {
+  font-weight: 500;
+}
+#hourTip time,
+#hourTip em {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+#hourTip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hourDetail {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.hourDetail h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.hourDetail > .heading {
+  margin-bottom: 12px;
 }
 @media (max-width: 950px) {
   .healthRatio {
