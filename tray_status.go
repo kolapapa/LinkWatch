@@ -145,6 +145,10 @@ func (e *engine) watchTray(ctx context.Context, tray *mygo.Tray, updates *Update
 				graph = false
 			}
 		}
-		tray.SetTitle(trayText(s, r))
+		title := trayText(s, r)
+		if s.Preview {
+			title = "ᴘ " + title
+		}
+		tray.SetTitle(title)
 	}
 }

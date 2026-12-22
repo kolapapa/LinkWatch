@@ -153,7 +153,7 @@ const networkView = (() => {
         MappingVariesByDestIP: "NAT 映射随目标变化",
         "Nearest DERP": "最近中继",
       };
-      html = `<div class="heading"><h2>网络诊断</h2><div class="space"></div><button class="outline" data-rebind>手动重绑</button><button class="primary" data-netcheck>运行 netcheck</button></div><p>检测当前出口的 UDP、IP 协议和 NAT 特征。设备使用中继也能正常通信。</p><p>MagicDNS 域后缀 · ${esc(panel.MagicDNS || "未报告")}</p>${(panel.Health || []).map((x) => `<p class="tsWarning">${esc(x)}</p>`).join("")}${Object.entries(
+      html = `<div class="heading"><h2>网络诊断</h2><div class="space"></div><button class="outline" data-rebind ${state.Preview ? 'disabled title="Preview 不执行重绑"' : ''}>手动重绑</button><button class="primary" data-netcheck>运行 netcheck</button></div><p>检测当前出口的 UDP、IP 协议和 NAT 特征。设备使用中继也能正常通信。</p><p>MagicDNS 域后缀 · ${esc(panel.MagicDNS || "未报告")}</p>${(panel.Health || []).map((x) => `<p class="tsWarning">${esc(x)}</p>`).join("")}${Object.entries(
         keys,
       )
         .map(

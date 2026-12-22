@@ -1,10 +1,6 @@
 :root {
   --shadow: 0 2px 4px rgba(28, 45, 76, 0.025);
-  font:
-    14px -apple-system,
-    BlinkMacSystemFont,
-    "PingFang SC",
-    sans-serif;
+  font: 14px var(--tone-font-sans);
   font-variant-numeric: tabular-nums;
 }
 * {
@@ -14,6 +10,7 @@ body {
   margin: 0;
   display: grid;
   grid-template-columns: 184px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   height: 100vh;
   color: var(--fg);
   background: var(--bg);
@@ -86,6 +83,7 @@ svg {
   flex: none;
 }
 aside {
+  overflow-y: auto;
   background: var(--rail);
   border-right: 1px solid var(--line);
   padding: 0 13px;
@@ -591,7 +589,14 @@ p {
 #recent {
   padding-top: 6px;
 }
+@media (max-height: 680px) {
+  .brand { padding-block: 16px; }
+  nav button { margin-bottom: 2px; }
+  .footer { margin-bottom: 12px; }
+}
 @media (max-width: 945px) {
+  aside { padding-inline: 9px; }
+  nav button { padding-inline: 9px; gap: 8px; }
   body {
     grid-template-columns: 155px minmax(0, 1fr);
   }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -31,6 +32,45 @@ func TestApplicationLocation(t *testing.T) {
 }
 
 // The smoke run uses the real WKWebView and its Go bridge, never the user's data directory.
+func runHiddenUI(e *engine, updates *Updates) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	bindUI(e, updates)
+	mygo.App.SetActivationPolicy(mygo.ActivationPolicyProhibited)
+	mygo.App.WhenReady(func() {
+		updates.init()
+		mygo.NewWindow(mygo.WindowOptions{
+			URL: "/", Width: 1080, Height: 754, Hidden: true,
+			Page: mygo.PageOptions{
+				BackgroundThrottling: mygo.ThrottlingOff,
+				PreloadScript: `
+					Object.defineProperty(document, 'hidden', {value: false});
+					Object.defineProperty(document, 'visibilityState', {value: 'visible'});
+					window.requestAnimationFrame = callback => setTimeout(() => callback(performance.now()), 16);
+					window.cancelAnimationFrame = id => clearTimeout(id);
+				`,
+			},
+		})
+		go e.watchUsage(ctx)
+		go func() {
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-e.refresh:
+					updates.networkChanged(e.state())
+					changed.Broadcast("state")
+				}
+			}
+		}()
+		go e.start()
+	})
+	mygo.App.OnQuit(func() { _ = e.shutdown() })
+	if err := mygo.App.Run(); err != nil {
+		panic(err)
+	}
+}
+
 func TestMain(m *testing.M) {
 	if os.Getenv("LINKWATCH_UI_TEST") != "1" {
 		os.Exit(m.Run())
@@ -60,6 +100,7 @@ func TestMain(m *testing.M) {
 	e.sw.apply = func([]service, []service) error { panic("unexpected network mutation in UI test") }
 	updates := &Updates{app: e}
 	ok := make(chan bool, 1)
+	foreground := os.Getenv("LINKWATCH_UI_FOREGROUND") == "1"
 	mygo.App.SetName("LinkWatch Test")
 	flyouts := make(chan *mygo.Window, 2)
 	mygo.App.OnWindowCreated(func(w *mygo.Window) {
@@ -77,9 +118,17 @@ func TestMain(m *testing.M) {
 				return fmt.Sprint(out)
 			}
 			wait := func(js string) bool {
-				for range 160 {
+				if !foreground && (w.IsVisible() || mygo.App.IsActive()) {
+					fmt.Println("background UI test became visible or active")
+					return false
+				}
+				for attempt := range 160 {
 					if eval(js) == "true" {
 						return true
+					}
+					// WebKit suspends animation frames in a fully covered window.
+					if foreground && attempt%10 == 4 && w.IsVisible() && !w.IsMinimized() && eval(`document.hidden`) == "true" {
+						w.ShowInactive()
 					}
 					time.Sleep(150 * time.Millisecond)
 				}
@@ -90,6 +139,16 @@ func TestMain(m *testing.M) {
 			if !wait(`document.querySelectorAll('.panel').length>=1 && document.querySelectorAll('.entry').length>0 && !document.querySelector('#check').disabled`) {
 				return
 			}
+			if name := e.state().Net.USB.Name; name != "" && os.Getenv("LINKWATCH_UI_ALIAS") != "" {
+				if err := e.setAlias(name, os.Getenv("LINKWATCH_UI_ALIAS")); err != nil {
+					fmt.Println(err)
+					return
+				}
+				eval(`refresh()`)
+				if !wait(`state.Net.Label && document.querySelector('#links .panel:last-child h2').textContent===state.Net.Label`) {
+					return
+				}
+			}
 			screenshot := func(window *mygo.Window, name string) bool {
 				dir := os.Getenv("LINKWATCH_THEME_DIR")
 				if dir == "" {
@@ -99,7 +158,59 @@ func TestMain(m *testing.M) {
 				data, err := window.CapturePage()
 				return err == nil && os.WriteFile(filepath.Join(dir, name+".png"), data, 0600) == nil
 			}
+			eval(`document.querySelector('nav [data-tab=cockpit]').click()`)
+			if !wait(`!$('cockpit').hidden && $('home').hidden && $('flightRoute').textContent===state.Route && $('cockpit').scrollWidth <= $('cockpit').clientWidth+1`) {
+				return
+			}
+			eval(`document.querySelector('#cockpit [data-hours="6"]').click()`)
+			if !wait(`$('flightNote').textContent.includes('每 6 分钟') && document.querySelector('#cockpit [aria-pressed=true]').dataset.hours==='6'`) {
+				return
+			}
+			eval(`document.querySelector('#cockpit [data-hours="1"]').click()`)
 			themes := []string{"aurora", "sea", "apricot"}
+			const sidebarFits = `(() => {
+				const rail = document.querySelector('aside'), main = document.querySelector('main');
+				const tabs = all('nav button').filter(b => !b.hidden);
+				return rail.getBoundingClientRect().right <= main.getBoundingClientRect().left &&
+					rail.scrollHeight <= rail.clientHeight + 1 && rail.scrollWidth <= rail.clientWidth + 1 &&
+					tabs.every((b,i) => b.querySelector('svg').clientWidth > 0 && b.offsetLeft === tabs[0].offsetLeft &&
+						(!i || b.offsetTop >= tabs[i-1].offsetTop + tabs[i-1].offsetHeight));
+			})()`
+			if os.Getenv("LINKWATCH_THEME_DIR") != "" {
+				if !wait(`!document.hidden && !busy && !state.Busy && (!document.querySelector('.flightLink.isRoute') || $('flightDown').textContent.endsWith('MB/s'))`) {
+					return
+				}
+				eval(`window.liveSample=cockpit.sample;cockpit.sample=()=>{};
+					window.staticTheme=document.createElement('style');
+					window.staticTheme.textContent='* {transition:none!important}';
+					document.head.appendChild(window.staticTheme)`)
+				for id, theme := range themes {
+					eval(fmt.Sprintf(`(() => {
+						const history = rows;
+						const sample = ms => ({State:'ok',Results:[{MS:Math.round(ms)}]});
+						rows = Array.from({length:60},(_,i)=>({At:Math.floor(Date.now()/1000)-i*60,Kind:'巡检',
+							WiFi:sample(21+5*Math.sin(i*7)+4*Math.cos(i*1.7)+(i===19?43:0)),
+							USB:sample(39+9*Math.sin(i*4)+6*Math.cos(i*2)+(i===32?42:0))}));
+						applyTheme(%d);
+						cockpit.render();
+						cockpit.plot(Array.from({length:60},(_,i)=>({at:Date.now()/1000-59+i,
+							Down:160+30*Math.cos(i*.34)+13*Math.sin(i*1.6)+165*Math.exp(-(((i-16)/4)**2))+78*Math.exp(-(((i-44)/6)**2)),
+							Up:32+10*Math.sin(i*.51)+7*Math.cos(i*1.5)+64*Math.exp(-(((i-34)/4)**2))})));
+						const box=$('flightPlot').getBoundingClientRect();
+						$('flightPlot').dispatchEvent(new PointerEvent('pointermove',{clientX:box.left+box.width/2}));
+						rows = history;
+					})()`, id))
+					if !wait(`document.querySelectorAll('#flightChart rect').length >= 59 && all('#flightLines circle').length===2 && $('flightEmpty').hidden && !$('flightTip').hidden && $('flightTip').textContent.includes('MB/s')`) {
+						return
+					}
+					eval(`$('flightPlot').dispatchEvent(new PointerEvent('pointerleave'))`)
+					if !screenshot(w, theme+"-cockpit") || !wait(`$('flightEmpty').hidden && $('flightTip').hidden`) {
+						return
+					}
+				}
+				eval(`window.staticTheme.remove();delete window.staticTheme;cockpit.sample=window.liveSample;delete window.liveSample`)
+			}
+			eval(`document.querySelector('nav [data-tab=home]').click()`)
 			checkTunnelPage := func(id int) bool {
 				eval(`document.querySelector('nav [data-tab=prefs]').click()`)
 				eval(fmt.Sprintf(`document.querySelector('[data-choice="%d"]').click()`, id))
@@ -194,7 +305,6 @@ func TestMain(m *testing.M) {
 			}
 			if os.Getenv("LINKWATCH_UI_PAGE") == "services" {
 				w.SetSize(1080, 754)
-				w.Show()
 				eval(`document.querySelector('nav [data-tab=health]').click();document.querySelector('[data-health=services]').click()`)
 				if !wait(`all('[data-host]').length===4 && !$('svcEditor').hidden && !document.hidden`) {
 					return
@@ -243,7 +353,6 @@ func TestMain(m *testing.M) {
 			}
 			if os.Getenv("LINKWATCH_UI_PAGE") == "updates" {
 				w.SetSize(1080, 754)
-				w.Show()
 				eval(`document.querySelector('nav [data-tab=prefs]').click();$('updates').scrollIntoView({block:'center'})`)
 				if !wait(`!$('prefs').hidden && !!$('updateMessage').textContent && !document.hidden`) {
 					return
@@ -279,7 +388,6 @@ func TestMain(m *testing.M) {
 			}
 			if os.Getenv("LINKWATCH_UI_PAGE") == "tunnel" {
 				w.SetSize(1080, 754)
-				w.Show()
 				defer w.SetSize(1080, 754)
 				if !wait(`innerWidth===1080 && !document.hidden`) {
 					return
@@ -338,8 +446,6 @@ func TestMain(m *testing.M) {
 				return
 			}
 			w.SetSize(homeWidth, homeHeight)
-			w.Show()
-			w.Focus()
 			if path := os.Getenv("LINKWATCH_VERIFY_SCREENSHOT"); path != "" {
 				eval(`window.testAssurance=()=>renderAssurance({...state,Config:{...state.Config,TunnelWatch:true,Monitor:true},Route:'Wi-Fi',Verify:{At:Math.floor(Date.now()/1000),Busy:false,Web:'HTTPS 3/3',Tunnel:{State:'2/2 台可达',Relays:'bj · 38 ms',Peers:[{Name:'工作站',OK:true,Path:'直连 · 9ms'},{Name:'手机',OK:true,Path:'中继 bj · 45ms'}]}}});testAssurance()`)
 				if !wait(`$('peerResults').children.length===2 && !$('assurance').hidden && $('home').scrollWidth<=$('home').clientWidth+1`) {
@@ -377,16 +483,6 @@ func TestMain(m *testing.M) {
 			eval(`document.getElementById('check').click()`)
 			if !wait(`document.querySelectorAll('.entry').length>=2 && document.querySelector('#recent').innerText.includes('手动') && !document.querySelector('#check').disabled`) {
 				return
-			}
-			if name := e.state().Net.USB.Name; name != "" && os.Getenv("LINKWATCH_UI_ALIAS") != "" {
-				if err := e.setAlias(name, os.Getenv("LINKWATCH_UI_ALIAS")); err != nil {
-					fmt.Println(err)
-					return
-				}
-				eval(`refresh()`)
-				if !wait(`state.Net.Label && document.querySelector('#links .panel:last-child h2').textContent===state.Net.Label`) {
-					return
-				}
 			}
 			if !wait(`document.documentElement.dataset.theme==='aurora' && $('focus').offsetWidth>0`) {
 				return
@@ -426,7 +522,7 @@ func TestMain(m *testing.M) {
 					return
 				}
 				eval(`document.querySelector('nav [data-tab=home]').click()`)
-				if !wait(`$('focus').offsetWidth>0 && $('topology').offsetWidth>0 && $('home').scrollWidth<=$('home').clientWidth+1`) {
+				if !wait(sidebarFits) || !wait(`$('focus').offsetWidth>0 && $('topology').offsetWidth>0 && $('home').scrollWidth<=$('home').clientWidth+1`) {
 					return
 				}
 				if os.Getenv("LINKWATCH_THEME_DIR") != "" {
@@ -463,8 +559,6 @@ func TestMain(m *testing.M) {
 				if !wait(`all('.timeline li').length>=4 && $('healthContent').innerText.includes('已恢复') && !!$('roundSlider')`) {
 					return
 				}
-				w.Show()
-				w.Focus()
 				if !wait(`!document.hidden && $('roundSlider').max==='4' && $('roundSlider').value==='0'`) {
 					return
 				}
@@ -505,8 +599,6 @@ func TestMain(m *testing.M) {
 				if !wait(`$('toast').hidden`) {
 					return
 				}
-				w.Show()
-				w.Focus()
 				if !wait(`!document.hidden && !$('usage').hidden`) {
 					return
 				}
@@ -579,7 +671,7 @@ func TestMain(m *testing.M) {
 					}
 				}
 				eval(`document.querySelector('nav [data-tab=home]').click()`)
-				if !wait(`$('home').scrollWidth<=$('home').clientWidth+1`) {
+				if !wait(sidebarFits) || !wait(`$('home').scrollWidth<=$('home').clientWidth+1`) || !screenshot(w, themes[id]+"-small-home") {
 					return
 				}
 				w.SetSize(homeWidth, homeHeight)
@@ -602,44 +694,52 @@ func TestMain(m *testing.M) {
 					os.WriteFile(path, b, 0600)
 				}
 			}
-			w.Hide()
-			eval(`window.mygo.call('Panel.Toggle');true`)
-			select {
-			case popup := <-flyouts:
-				if !testMenu(popup) || w.IsVisible() {
-					fmt.Println("menu failed or raised the hidden main window")
+			if foreground {
+				w.Hide()
+				eval(`window.mygo.call('Panel.Toggle');true`)
+				select {
+				case popup := <-flyouts:
+					if !testMenu(popup) || w.IsVisible() {
+						fmt.Println("menu failed or raised the hidden main window")
+						return
+					}
+					for _, id := range []int{1, 2, 0} {
+						if err := e.configure("theme", id); err != nil {
+							return
+						}
+						for range 40 {
+							value, _ := popup.Page().Eval(`document.documentElement.dataset.theme`)
+							if fmt.Sprint(value) == themes[id] {
+								break
+							}
+							time.Sleep(80 * time.Millisecond)
+						}
+						value, _ := popup.Page().Eval(`document.documentElement.dataset.theme`)
+						if fmt.Sprint(value) != themes[id] || !screenshot(popup, themes[id]+"-tray") {
+							fmt.Println("panel theme failed", value)
+							return
+						}
+					}
+					popup.Page().Eval(`action('updates').click();true`)
+				case <-time.After(6 * time.Second):
+					fmt.Println("menu did not open")
 					return
 				}
-				for _, id := range []int{1, 2, 0} {
-					if err := e.configure("theme", id); err != nil {
-						return
-					}
-					for range 40 {
-						value, _ := popup.Page().Eval(`document.documentElement.dataset.theme`)
-						if fmt.Sprint(value) == themes[id] {
-							break
-						}
-						time.Sleep(80 * time.Millisecond)
-					}
-					value, _ := popup.Page().Eval(`document.documentElement.dataset.theme`)
-					if fmt.Sprint(value) != themes[id] || !screenshot(popup, themes[id]+"-tray") {
-						fmt.Println("panel theme failed", value)
-						return
-					}
+				if !wait(`!$('prefs').hidden && $('currentVersion').textContent === $('version').textContent && !!$('updateMessage').textContent`) {
+					return
 				}
-				popup.Page().Eval(`action('updates').click();true`)
-			case <-time.After(6 * time.Second):
-				fmt.Println("menu did not open")
-				return
+				if !w.IsVisible() {
+					fmt.Println("explicit navigation did not reopen the main window")
+					return
+				}
+				fmt.Println("menu opened software updates")
+			} else {
+				fmt.Println("SKIP native tray and focus checks in background mode")
+				eval(`document.querySelector('nav [data-tab=prefs]').click()`)
+				if !wait(`!$('prefs').hidden && !!$('updateMessage').textContent`) {
+					return
+				}
 			}
-			if !wait(`!$('prefs').hidden && $('currentVersion').textContent === $('version').textContent && !!$('updateMessage').textContent`) {
-				return
-			}
-			if !w.IsVisible() {
-				fmt.Println("explicit navigation did not reopen the main window")
-				return
-			}
-			fmt.Println("menu opened software updates")
 			for _, mode := range []int{trayLatency, trayPulse, trayBoth, traySpeed, trayRoute, trayBudget, trayIcon} {
 				eval(fmt.Sprintf(`$('trayMode').value='%d';$('trayMode').dispatchEvent(new Event('change'))`, mode))
 				if !wait(fmt.Sprintf(`!busy && (state.Config.TrayMode||0)===%d`, mode)) {
@@ -815,10 +915,7 @@ func TestMain(m *testing.M) {
 				fmt.Println(eval(`all('.node .title').map(x=>x.innerText).join(' | ')`))
 				return
 			}
-			// WebKit pauses rate polling when another window covers the test window.
-			w.Show()
-			w.Focus()
-			if eval(`document.hidden`) == "true" {
+			if foreground && eval(`document.hidden`) == "true" {
 				eval(`Object.defineProperty(document,'hidden',{configurable:true,value:false});true`)
 			}
 			// 3D nodes, dots on the lit path, live rate from interface counters.
@@ -881,7 +978,11 @@ func TestMain(m *testing.M) {
 			ok <- true
 		}()
 	})
-	runUI(e, updates)
+	if foreground {
+		runUI(e, updates)
+	} else {
+		runHiddenUI(e, updates)
+	}
 	os.RemoveAll(dir)
 	select {
 	case <-ok:

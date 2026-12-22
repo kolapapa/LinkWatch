@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="aurora">
+<html lang="zh-CN" data-theme="aurora" class="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -8,6 +8,9 @@
       content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'"
     />
     <title>LinkWatch · 双网守望</title>
+    <link rel="stylesheet" href="tone/fonts/tone-fonts.css" />
+    <link rel="stylesheet" href="tone/fonts/tone-fonts-cjk-misans.css" />
+    <link rel="stylesheet" href="tone/tone.css" />
     <link rel="stylesheet" href="app.css" />
     <link rel="stylesheet" href="policy.css" />
     <link rel="stylesheet" href="targets.css" />
@@ -21,6 +24,7 @@
     <link rel="stylesheet" href="world.css" />
     <link rel="stylesheet" href="insights.css" />
     <link rel="stylesheet" href="services.css" />
+    <link rel="stylesheet" href="cockpit.css" />
   </head>
   <body>
     <aside>
@@ -39,6 +43,7 @@
       <nav>
         <button data-tab="home" class="selected">
           <i data-icon="home"></i>网络概览</button
+        ><button data-tab="cockpit"><i data-icon="gauge"></i>网络驾驶舱</button
         ><button data-tab="tunnel"><i data-icon="globe"></i>Tailscale</button
         ><button data-tab="health"><i data-icon="pulse"></i>健康中心</button
         ><button data-tab="log"><i data-icon="history"></i>事件中心</button
@@ -187,6 +192,44 @@
           </div>
           <div id="recent"></div>
         </article>
+      </section>
+      <section id="cockpit" class="tone-app" aria-label="网络驾驶舱" hidden>
+        <div class="flightHead">
+          <h2>实时流量 <span>最近 60 秒</span></h2>
+          <h2>主检测耗时</h2>
+          <div role="group" aria-label="趋势时间范围">
+            <button class="tone-btn tone-focus" data-hours="1" aria-pressed="true">1 小时</button>
+            <button class="tone-btn tone-focus" data-hours="6" aria-pressed="false">6 小时</button>
+            <button class="tone-btn tone-focus" data-hours="24" aria-pressed="false">24 小时</button>
+          </div>
+        </div>
+        <div class="flightGrid">
+          <div class="flightLive">
+            <div class="flightSummary">
+              <div><span>↓ 下载</span><strong id="flightDown">—</strong></div>
+              <div><span>↑ 上传</span><strong id="flightUp">—</strong></div>
+            </div>
+            <div id="flightPlot">
+              <svg viewBox="0 0 600 160" preserveAspectRatio="none" role="img" aria-label="默认出口下载与上传速率">
+                <defs>
+                  <linearGradient id="flightFillDown" x2="0" y2="1"><stop stop-color="var(--accent)" stop-opacity=".32"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient>
+                  <linearGradient id="flightFillUp" x2="0" y2="1"><stop stop-color="var(--cyan)" stop-opacity=".28"/><stop offset="1" stop-color="var(--cyan)" stop-opacity="0"/></linearGradient>
+                </defs>
+                <path d="M0 4H600 M0 43H600 M0 82H600 M0 121H600 M0 160H600" stroke="var(--line)" stroke-dasharray="3 5"/>
+                <g id="flightLines"></g>
+              </svg>
+              <span id="flightEmpty">正在采样…</span>
+              <div id="flightTip" hidden><span></span></div>
+            </div>
+            <div class="flightAxis"><span>60 秒前</span><span id="flightPeak"></span><span>现在</span></div>
+          </div>
+          <div id="flightChart"></div>
+        </div>
+        <div id="flightNote"></div>
+        <div class="flightTopology">
+          <div class="flightAxis"><h2>默认出口 · <b id="flightRoute"></b></h2><span id="flightMode"></span></div>
+          <div id="flightMap"></div>
+        </div>
       </section>
       <section id="tunnel" hidden>
         <div class="bar"><div class="segment" id="tunnelTabs"><button data-view="map" class="selected">网络星图</button><button data-view="devices">设备</button><button data-view="regions">中继节点</button><button data-view="diagnostics">网络诊断</button></div><div class="space"></div><button class="outline" id="reloadTunnel">刷新状态</button></div>
@@ -654,6 +697,7 @@
     <script src="overview.js"></script>
     <script src="insights.js"></script>
     <script src="health.js"></script>
+    <script src="cockpit.js"></script>
     <script src="app.js"></script>
     <script src="usage.js"></script>
     <script src="services.js"></script>

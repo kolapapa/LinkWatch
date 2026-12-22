@@ -40,10 +40,17 @@ type tunnelReport struct {
 	Failed, Degraded     bool
 }
 
+func tailscaleCommand(ctx context.Context, path string, args ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, path, args...)
+	// The macOS app binary otherwise opens its GUI when launched without a shell.
+	cmd.Env = append(cmd.Environ(), "TAILSCALE_BE_CLI=1")
+	return cmd
+}
+
 func tailscale(ctx context.Context, args ...string) ([]byte, error) {
 	part, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(part, tunnelCLI(), args...)
+	cmd := tailscaleCommand(part, tunnelCLI(), args...)
 	if len(args) > 0 && args[0] == "ping" {
 		return cmd.CombinedOutput()
 	}

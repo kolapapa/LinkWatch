@@ -8,6 +8,10 @@ mkdir -p "$output_dir"
 
 while read -r source target; do
   image="$source_dir/$source.png"
+  if [[ "$target" == menu && ! -e "$image" ]]; then
+    echo '未采集原生快捷面板，保留现有菜单截图。' >&2
+    continue
+  fi
   if [[ ! -s "$image" ]]; then
     echo "缺少截图 $image" >&2
     exit 1
@@ -31,6 +35,7 @@ while read -r source target; do
   magick "$image" -resize "${width}x" -strip -quality 92 "$output_dir/$target.webp"
 done <<'IMAGES'
 aurora overview
+aurora-cockpit cockpit
 aurora-map tailscale
 aurora-regions derp-world
 critical critical

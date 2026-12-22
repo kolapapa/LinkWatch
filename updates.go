@@ -34,7 +34,9 @@ func (u *Updates) Status() updateState {
 
 func (u *Updates) init() {
 	u.status = updateState{Phase: "idle", Message: "从 GitHub 获取稳定版"}
-	if u.app.state().NeedsInstall || !mygo.Updater.Enabled() {
+	if u.app.state().Preview {
+		u.status = updateState{Phase: "disabled", Message: "Preview 不安装正式版更新，请重新运行 ./build.sh"}
+	} else if u.app.state().NeedsInstall || !mygo.Updater.Enabled() {
 		u.status = updateState{Phase: "disabled", Message: "请使用安装在可写「应用程序」目录的 Apple Silicon 正式版"}
 	} else if v := mygo.Updater.RolledBack(); v != "" {
 		u.status.Message = "上次升级未能启动，已回退并跳过 v" + v

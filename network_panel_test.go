@@ -167,6 +167,37 @@ func TestPeerSamples(t *testing.T) {
 		t.Fatal(a, b)
 	}
 }
+func TestTailscaleCommandUsesCLI(t *testing.T) {
+	t.Setenv("TAILSCALE_BE_CLI", "0")
+	for _, arg := range []string{"status", "debug", "ping", "netcheck"} {
+		cmd := tailscaleCommand(t.Context(), "/usr/local/bin/tailscale", arg)
+		if !slices.Contains(cmd.Environ(), "TAILSCALE_BE_CLI=1") || os.Getenv("TAILSCALE_BE_CLI") != "0" {
+			t.Fatalf("%s must force CLI mode only for the child process", arg)
+		}
+	}
+}
+
+func TestLiveTunnelDesktopLaunch(t *testing.T) {
+	if os.Getenv("LINKWATCH_LIVE") != "1" {
+		t.Skip()
+	}
+	for _, key := range []string{"SHLVL", "TERM", "TERM_PROGRAM", "TAILSCALE_BE_CLI"} {
+		t.Setenv(key, "")
+		if err := os.Unsetenv(key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e, err := newEngine(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	panel := (&Desk{app: e}).TunnelPanel()
+	t.Logf("state=%s peers=%d regions=%d", panel.State, len(panel.Devices), len(panel.Regions))
+	if panel.State != "Running" || len(panel.Regions) == 0 {
+		t.Fatal("Tailscale status or relay map unavailable without a terminal")
+	}
+}
+
 func TestLiveNetworkPanel(t *testing.T) {
 	if os.Getenv("LINKWATCH_LIVE") != "1" {
 		t.Skip()

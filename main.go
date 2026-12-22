@@ -22,9 +22,32 @@ var files embed.FS
 var icon []byte
 var changed = mygo.NewEvent[string]("changed")
 
+// Only the release build opts into the installed app's data and routing controls.
+var appName = "LinkWatch Preview"
+
+func openAppEngine(support, name string) (*engine, error) {
+	dir := filepath.Join(support, name)
+	if name == "LinkWatch" {
+		return newEngine(dir)
+	}
+	e, err := openEngine(switcher{dir: dir, apply: func([]service, []service) error {
+		return errors.New("Preview 不修改系统网络顺序")
+	}})
+	if err != nil {
+		return nil, err
+	}
+	e.cfg.Auto, e.cfg.AutoUpdate, e.cfg.TunnelRepair = false, false, false
+	e.view.Config = e.cfg
+	e.view.Preview = true
+	return e, nil
+}
+
 type Desk struct{ app *engine }
 
 func versionLabel() string {
+	if appName != "LinkWatch" {
+		return "Preview"
+	}
 	if version := mygo.App.Version(); version != "" {
 		return "v" + version
 	}
@@ -51,7 +74,7 @@ func (d *Desk) State() snapshot {
 		}
 		s.Verify.Tunnel.Peers = peers
 	}
-	s.Login = mygo.App.OpenAtLogin()
+	s.Login = !s.Preview && mygo.App.OpenAtLogin()
 	s.Mac = macKind()
 	s.Version = versionLabel()
 	return s
@@ -64,7 +87,7 @@ func (d *Desk) History(since int64) []record {
 }
 func (d *Desk) Check() error { return d.app.manual() }
 func confirm(title, desc, button string) bool {
-	r, e := mygo.Dialog.Message(mygo.MessageOptions{Type: mygo.MessageWarning, Title: "LinkWatch", Message: title, Detail: desc, Buttons: []string{"取消", button}, DefaultButton: 0, CancelButton: 0})
+	r, e := mygo.Dialog.Message(mygo.MessageOptions{Type: mygo.MessageWarning, Title: appName, Message: title, Detail: desc, Buttons: []string{"取消", button}, DefaultButton: 0, CancelButton: 0})
 	return e == nil && r.Button == 1
 }
 func (d *Desk) Policy() Rules   { return d.app.state().Config.Rules }
@@ -92,6 +115,12 @@ func (m *meter) rates(n network) rates {
 	return rates{WiFi: s[0], USB: s[1], OK: ok}
 }
 func (d *Desk) Change(key string, value int) error {
+	if d.app.state().Preview {
+		switch key {
+		case "auto", "autoUpdate", "login", "tunnelRepair":
+			return errors.New("Preview 仅用于监测和模拟，已禁用此操作")
+		}
+	}
 	if key == "auto" && value == 1 && !confirm("允许自动调整 Mac 网络优先级？", "Wi-Fi 故障达到策略阈值，且备用线路通过验证后，新连接会优先走备用线路（可能消耗手机流量）。恢复达标后切回。切换可能中断会议、SSH 或 VPN，部分 VPN 需重新认证。公网路由被隧道接管时不会切换。请先核对偏好设置中的 VPN 和代理选项。", "开启自动切换") {
 		return nil
 	}
@@ -141,7 +170,7 @@ func (d *Desk) Export() error {
 	}
 	return errors.Join(writeCSV(f, rows), f.Close())
 }
-func runUI(e *engine, updates *Updates) {
+func bindUI(e *engine, updates *Updates) *Panel {
 	e.usage.read = readCounters
 	exe, _ := os.Executable()
 	home, _ := os.UserHomeDir()
@@ -150,16 +179,22 @@ func runUI(e *engine, updates *Updates) {
 	d := &Desk{e}
 	mygo.Bind(d)
 	panel := &Panel{desk: d, traffic: meter{read: readCounters}}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
 	mygo.Bind(panel)
 	mygo.Bind(updates)
 	web, _ := fs.Sub(files, "web")
 	mygo.SetFrontend(web)
+	return panel
+}
+
+func runUI(e *engine, updates *Updates) {
+	panel := bindUI(e, updates)
+	needsInstall := e.state().NeedsInstall
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 	mygo.App.SetActivationPolicy(mygo.ActivationPolicyAccessory)
 	mygo.App.OnWindowAllClosed(func() {})
 	e.notify = func(text string) {
-		err := mygo.NewNotification(mygo.NotificationOptions{Title: "LinkWatch", Body: text, Silent: true}).Show()
+		err := mygo.NewNotification(mygo.NotificationOptions{Title: appName, Body: text, Silent: true}).Show()
 		if err != nil {
 			log.Print(err)
 			e.op.Lock()
@@ -175,7 +210,7 @@ func runUI(e *engine, updates *Updates) {
 		if slices.Contains(os.Args[1:], "--strategy") {
 			url = "/#strategy"
 		}
-		w := mygo.NewWindow(mygo.WindowOptions{Title: "LinkWatch · 双网守望", URL: url, Width: 1080, Height: 754, MinWidth: 830, MinHeight: 610, Hidden: mygo.App.WasOpenedAtLogin(), StateKey: "overview"})
+		w := mygo.NewWindow(mygo.WindowOptions{Title: appName + " · 双网守望", URL: url, Width: 1080, Height: 754, MinWidth: 830, MinHeight: 610, Hidden: mygo.App.WasOpenedAtLogin(), StateKey: "overview"})
 		// Keep a way back to the window if a menu bar manager hides an uninstalled app.
 		if needsInstall || !mygo.App.WasOpenedAtLogin() {
 			mygo.App.Dock.Show()
@@ -203,17 +238,19 @@ func runUI(e *engine, updates *Updates) {
 				show()
 			}
 		})
-		tray, err := mygo.NewTray(mygo.TrayOptions{ID: "linkwatch", Icon: icon, IconIsTemplate: true, MonospacedTitle: true, ToolTip: "LinkWatch"})
+		tray, err := mygo.NewTray(mygo.TrayOptions{ID: "linkwatch", Icon: icon, IconIsTemplate: true, MonospacedTitle: true, ToolTip: appName})
 		if err != nil {
 			mygo.Dialog.Error("菜单栏初始化失败", err.Error())
 			mygo.App.Quit()
 			return
 		}
-		tray.SetAccessibilityLabel("LinkWatch · 双网守望")
+		tray.SetAccessibilityLabel(appName + " · 双网守望")
 		panel.main, panel.show, panel.tray = w, show, tray
 		tray.OnClick(panel.Toggle)
 		tray.OnRightClick(panel.Toggle)
-		mygo.Updater.ConfirmStart()
+		if !e.state().Preview {
+			mygo.Updater.ConfirmStart()
+		}
 		if updates.Status().Phase != "disabled" {
 			go updates.schedule(ctx)
 		}
@@ -233,7 +270,7 @@ func runUI(e *engine, updates *Updates) {
 	}
 }
 func main() {
-	mygo.App.SetName("LinkWatch")
+	mygo.App.SetName(appName)
 	if !mygo.App.RequestSingleInstanceLock() {
 		return
 	}
@@ -241,7 +278,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	e, err := newEngine(filepath.Join(home, "Library", "Application Support", "LinkWatch"))
+	e, err := openAppEngine(filepath.Join(home, "Library", "Application Support"), appName)
 	if err != nil {
 		log.Fatal(err)
 	}

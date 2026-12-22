@@ -180,7 +180,8 @@ function render(s) {
   action("auto").setAttribute("aria-checked", String(s.Owned || c.Auto));
   action("check").disabled = pending === "check" || s.Manual;
   $("check").textContent = action("check").disabled ? "诊断中…" : "立即诊断";
-  for (const key of ["monitor", "auto"]) action(key).disabled = !!pending;
+  action("monitor").disabled = !!pending;
+  action("auto").disabled = !!pending || s.Preview;
   const tunnel = s.Verify.Tunnel;
   const summary = s.Config.TunnelWatch && tunnel.State ? `Tailscale ${tunnel.State} · ${tunnel.Relays || "—"}` : "";
   const alert = s.Warning || s.NoticeError || detail || (c.Monitor && showGuard(s) && n.Guard) || (s.Verify.WebFailed && "当前出口 HTTPS 复查失败");

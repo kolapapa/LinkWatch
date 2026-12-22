@@ -13,6 +13,7 @@ const $ = (id) => document.getElementById(id),
         })[c],
     );
 const icons = {
+  gauge: "M3 18a10 10 0 1 1 18 0H3Z M12 14l5-6 M6 12h1 M12 6v1",
   hold: "M7 5v14M17 5v14",
   back: "M3 10l5-5M3 10l5 5M3 10h12a5 5 0 0 1 0 10H9",
   flow: "M3 3h7v6H3z M14 15h7v6h-7z M10 6h7v9 M7 9v9h7",
@@ -372,6 +373,7 @@ function render() {
   if (single && line === "USB") document.querySelector('[data-line="WiFi"]').click();
   $("trayMode").value = String(c.TrayMode || 0);
   overview.render(single);
+  cockpit.render();
   all(".backupName").forEach((x) => (x.textContent = backupName()));
   if (!$("prefs").hidden) {
     backupChoices();
@@ -390,8 +392,10 @@ function render() {
           ? s.Owned || c.Auto
           : c[k[0].toUpperCase() + k.slice(1)];
     b.setAttribute("aria-checked", String(on));
+    const locked = s.Preview && ["auto", "login", "autoUpdate", "tunnelRepair"].includes(k);
+    if (locked) b.title = "Preview 仅用于监测和模拟";
     b.disabled =
-      busy || (s.Owned && ["allowSplitVPN", "allowLocalProxy"].includes(k));
+      locked || busy || (s.Owned && ["allowSplitVPN", "allowLocalProxy"].includes(k));
   });
   $("recent").innerHTML =
     rows.filter(r => r.Action || r.Kind === "手动").slice(0, 4).map(compact).join("") ||

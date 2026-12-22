@@ -9,6 +9,8 @@ import (
 	"os"
 )
 
+var preview = len(os.Args) > 1 && os.Args[1] == "LinkWatch Preview"
+
 func draw(path string, size int, tray bool) {
 	img := image.NewNRGBA(image.Rect(0, 0, size, size))
 	points := [][2]float64{{6, 20}, {13, 20}, {17, 10}, {22, 28}, {26, 18}, {32, 18}}
@@ -23,6 +25,9 @@ func draw(path string, size int, tray bool) {
 			dx, dy := math.Max(0, math.Abs(u-19)-9), math.Max(0, math.Abs(v-19)-9)
 			if !tray && math.Hypot(dx, dy) < 7.6 {
 				pixel = color.NRGBA{uint8(34 + u), uint8(126 - v*1.9), 245, 255}
+				if preview {
+					pixel = color.NRGBA{uint8(185 - v*2), uint8(95 - v), 226, 255}
+				}
 			}
 			for i, p := range points[1:] {
 				a := points[i]
@@ -50,8 +55,12 @@ func draw(path string, size int, tray bool) {
 }
 func main() {
 	draw("assets/tray.png", 36, true)
+	dir := "build/Icon.iconset"
+	if len(os.Args) > 2 {
+		dir = os.Args[2]
+	}
 	for _, s := range []int{16, 32, 128, 256, 512} {
-		draw(fmt.Sprintf("build/Icon.iconset/icon_%dx%d.png", s, s), s, false)
-		draw(fmt.Sprintf("build/Icon.iconset/icon_%dx%d@2x.png", s, s), s*2, false)
+		draw(fmt.Sprintf("%s/icon_%dx%d.png", dir, s, s), s, false)
+		draw(fmt.Sprintf("%s/icon_%dx%d@2x.png", dir, s, s), s*2, false)
 	}
 }

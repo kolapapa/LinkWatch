@@ -166,7 +166,7 @@ func (e *engine) rebind(ctx context.Context, id uint64, n network) string {
 
 func (d *Desk) RebindTunnel() (string, error) {
 	e := d.app
-	if !e.live {
+	if !e.live || e.state().Preview {
 		return "", errors.New("演示环境不执行重绑")
 	}
 	if !confirm("重新绑定 Tailscale 网络？", "现有连接可能短暂中断。不会更改默认网络、DNS 或静态路由。", "重新绑定") {

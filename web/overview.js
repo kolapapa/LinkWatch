@@ -291,7 +291,9 @@ const overview = (() => {
     }
   }
   async function rates() {
-    if (!active || document.hidden || $("home").hidden) return;
+    if (document.hidden) return;
+    if (!$("cockpit").hidden) return cockpit.sample();
+    if (!active || $("home").hidden) return;
     const key = active;
     try {
       const r = await call("Rates");

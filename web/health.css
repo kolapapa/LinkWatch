@@ -247,24 +247,7 @@
   text-align: center;
   line-height: 26px;
 }
-@media (max-width: 1080px) {
-  [data-theme="aurora"] nav button {
-    padding-inline: 7px;
-  }
-}
 @media (max-width: 950px) {
-  [data-theme="aurora"] nav {
-    gap: 1px;
-  }
-  [data-theme="aurora"] .switchbox > div {
-    font-size: 11px;
-  }
-  [data-theme="apricot"] .brand {
-    padding: 12px 0;
-  }
-  [data-theme="apricot"] nav button {
-    padding: 7px 0;
-  }
   .healthRatio {
     width: 74px;
     height: 74px;

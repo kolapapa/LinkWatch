@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"net"
 	"os"
-	"os/exec"
 	"slices"
 	"strconv"
 	"strings"
@@ -440,7 +439,7 @@ func (*Desk) TunnelDiagnostics() map[string]string {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
 	defer cancel()
-	data, _ := exec.CommandContext(ctx, path, "netcheck").CombinedOutput()
+	data, _ := tailscaleCommand(ctx, path, "netcheck").CombinedOutput()
 	for line := range strings.SplitSeq(string(data), "\n") {
 		key, value, ok := strings.Cut(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), "*")), ":")
 		if !ok {

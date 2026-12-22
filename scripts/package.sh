@@ -9,11 +9,10 @@ if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ || ${1:-v$version} != "v$version"
   exit 1
 fi
 
-# Keep the running build/LinkWatch.app untouched while packaging.
-mkdir -p build dist
-stage=$(mktemp -d "$PWD/build/package.XXXXXX")
+mkdir -p build/package.noindex dist
+stage=$(mktemp -d "$PWD/build/package.noindex/stage.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
-BUILD_DIR="$stage" ./build.sh
+BUILD_DIR="$stage" ./build.sh --release
 app="$stage/LinkWatch.app"
 arch=$(go env GOARCH)
 case "$arch" in

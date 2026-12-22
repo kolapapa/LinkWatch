@@ -168,14 +168,6 @@
   color: var(--red);
 }
 @media (max-width: 960px) {
-  [data-theme="aurora"] nav button {
-    font-size: 12px;
-    padding-inline: 5px;
-  }
-  [data-theme="apricot"] nav button {
-    padding-block: 4px;
-    gap: 3px;
-  }
   .svcCard.panel {
     padding: 13px;
   }

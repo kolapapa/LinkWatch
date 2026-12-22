@@ -64,6 +64,12 @@
 
 </details>
 
+## 网络驾驶舱
+
+海盐青、极夜绿和杏橘都使用左侧导航，切换配色时菜单和监测开关位置保持一致。打开 **网络驾驶舱**，查看默认出口、最近 60 秒的收发速率曲线和接管状态。切换 1、6、24 小时，对比 Wi-Fi 和备用线路的主检测耗时。[查看统计口径](docs/guide.md#网络驾驶舱)
+
+![极夜绿网络驾驶舱，模拟曲线展示最近 60 秒的下载和上传速率，右侧对比双线主检测耗时](docs/images/cockpit.webp)
+
 ## 怎样看出网络慢在哪一步
 
 这次实测中，**备用线路的公网 Ping 全部超时，三个 HTTPS 请求却都成功了**。看第一行，Wi-Fi 用了 103 毫秒，备用线路用了 382 毫秒。再看紫色的 TLS 握手，分别用了 54 和 339 毫秒。两条线路的差距主要出在握手阶段。
@@ -159,7 +165,7 @@ go test -tags mygo_updates -race -count=1 ./...
 ./scripts/package.sh
 ```
 
-开发版位于 `build/LinkWatch.app`，安装包和校验文件位于 `dist/`。[构建工作流](.github/workflows/macos.yml) · [发版与校验](docs/releasing.md)
+`./build.sh` 默认生成紫色图标的 `~/Applications/LinkWatch Preview.app`，和正式版并行运行。预览版独立保存设置和历史，不改系统网络顺序、不登录启动、不重绑 Tailscale，也不安装正式版更新。正式安装包和校验文件由 `scripts/package.sh` 生成到 `dist/`。[构建工作流](.github/workflows/macos.yml) · [发版与校验](docs/releasing.md)
 
 </details>
 

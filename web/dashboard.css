@@ -325,53 +325,8 @@ nav button.selected {
 }
 /* Aurora */
 html[data-theme="aurora"] body {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr);
   background:
     radial-gradient(ellipse at 78% 25%, #202944, transparent 60%), var(--bg);
-}
-[data-theme="aurora"] aside {
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  flex-direction: row;
-  align-items: center;
-  gap: 16px;
-  padding: 12px 24px;
-}
-[data-theme="aurora"] .brand {
-  padding: 0;
-}
-[data-theme="aurora"] nav,
-[data-theme="aurora"] .switchbox {
-  display: flex;
-  gap: 6px;
-}
-[data-theme="aurora"] nav button {
-  margin: 0;
-  white-space: nowrap;
-  font-size: 13px;
-  width: auto;
-  padding: 9px 12px;
-}
-[data-theme="aurora"] nav i {
-  display: none;
-}
-[data-theme="aurora"] .switchbox,
-[data-theme="aurora"] .footer {
-  padding: 0;
-  margin: 0;
-  border: 0;
-}
-[data-theme="aurora"] .switchbox > div {
-  gap: 6px;
-  white-space: nowrap;
-  font-size: 12px;
-}
-[data-theme="aurora"] .switchbox {
-  gap: 14px;
-}
-[data-theme="aurora"] .footer {
-  min-width: 112px;
 }
 [data-theme="aurora"] #home.compact {
   grid-template-columns: minmax(0, 1fr) minmax(300px, 34%);
@@ -428,41 +383,19 @@ html[data-theme="aurora"] body {
 [data-theme="aurora"] .legend .ok {
   background: var(--green);
 }
-@media (max-width: 1000px) {
-  [data-theme="aurora"] aside {
-    gap: 10px;
-    padding: 10px 14px;
-  }
-  [data-theme="aurora"] nav button {
-    padding: 8px;
-  }
-  [data-theme="aurora"] .switchbox {
-    gap: 8px;
-  }
-  [data-theme="aurora"] .brand span {
-    display: none;
-  }
+@media (max-width: 1060px) {
   [data-theme="aurora"] #delay {
     font-size: 56px;
   }
 }
 /* Apricot */
-html[data-theme="apricot"] body {
-  grid-template-columns: 105px minmax(0, 1fr);
-}
 [data-theme="apricot"] aside {
   background: var(--button);
   color: #fff2df;
-  padding: 0 9px;
 }
-[data-theme="apricot"] #mode {
+[data-theme="apricot"] #mode,
+[data-theme="apricot"] nav button {
   color: inherit;
-}
-[data-theme="apricot"] .brand span {
-  display: none;
-}
-[data-theme="apricot"] .brand {
-  justify-content: center;
 }
 [data-theme="apricot"] .brand rect {
   fill: #ff9056;
@@ -470,22 +403,13 @@ html[data-theme="apricot"] body {
 [data-theme="apricot"] .brand path {
   stroke: var(--button);
 }
-[data-theme="apricot"] nav button,
-[data-theme="apricot"] .switchbox > div {
-  flex-direction: column;
-  font-size: 12px;
-  gap: 6px;
-  color: inherit;
-  padding: 10px 0;
-}
 [data-theme="apricot"] nav button.selected,
-[data-theme="apricot"] nav button:hover {
+[data-theme="apricot"] nav button:not(.selected):hover {
   background: #ffad7221;
   color: #ffb682;
 }
 [data-theme="apricot"] .footer,
 [data-theme="apricot"] aside small {
-  font-size: 11px;
   color: #f6d6bb;
 }
 [data-theme="apricot"] .footer,

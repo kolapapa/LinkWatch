@@ -15,8 +15,8 @@ go test -tags mygo_updates -race -count=1 ./...
 ```
 
 - 只改文档时核对路径、命令和 `git diff --check`。改 Go 时对改动的文件运行 `gofmt`。
-- `./build.sh` 生成临时签名的 `build/LinkWatch.app`。它会运行 `tools/icon`，重写已跟踪的 `assets/tray.png`。构建前后检查 `git status --short`，避免夹带无关图标变更。
-- 开发包也读取 `~/Library/Application Support/LinkWatch/`，启动时可能恢复上次的网络顺序。需要隔离配置验证界面时，使用下方 UI 测试。
+- `./build.sh` 默认生成临时签名的 `~/Applications/LinkWatch Preview.app`。手动测试只使用此包，打包脚本显式使用 `--release` 和 `.noindex` 暂存目录。它会运行 `tools/icon`，重写已跟踪的 `assets/tray.png`。构建前后检查 `git status --short`，避免夹带无关图标变更。
+- Preview 只使用 `~/Library/Application Support/LinkWatch Preview/`，禁用系统改序、登录启动、Tailscale 重绑和正式更新。重启 Preview 时保留正在运行的正式版。需要隔离配置验证界面时，使用下方 UI 测试。
 
 ## 按任务找代码
 
@@ -71,6 +71,8 @@ go test -tags mygo_updates -race -count=1 ./...
 
 ## 可选的本机验证
 
+日常 UI 验证和截图使用隐藏的 WKWebView，不启动或重启已安装的 Preview，不切换前台应用。仅用户明确要求前台交互验证时才设置 `LINKWATCH_UI_FOREGROUND=1` 或运行 `scripts/test-tray-focus.sh`。后台测试失败时保留后台模式排查。
+
 以下两项都会发出真实探测。UI 模式由 `ui_test.go` 的 `TestMain` 单独运行，使用临时目录并禁止改序，不能替代常规测试。
 
 ```sh
@@ -78,8 +80,18 @@ LINKWATCH_LIVE=1 go test -run '^TestLiveReadOnly$' -count=1 -v .
 LINKWATCH_UI_TEST=1 go test -count=1 -v .
 ```
 
-验证焦点时，先让已安装应用的主窗口位于其他应用后方，收起快捷面板，再运行 `./scripts/test-tray-focus.sh`。脚本通过 macOS 辅助功能点击真实菜单栏图标。
+验证焦点时，先让 LinkWatch Preview 的主窗口位于其他应用后方，收起快捷面板，再运行 `./scripts/test-tray-focus.sh`。脚本通过 macOS 辅助功能点击真实菜单栏图标。
 
 用户可见行为变化时同步检查 [README.md](README.md) 和 [使用指南](docs/guide.md)。交付时说明实际运行的检查，区分模拟结果与实机验证。
 
 每完成一个版本，主动在交付回复中附上该版实际运行的界面截图。优先展示本版改动，注明版本号、页面和模拟状态。可用 `LINKWATCH_SCREENSHOT` 和 `LINKWATCH_TRAY_SCREENSHOT` 为上述 UI 测试指定绝对路径的 PNG 文件，存入 `build/screenshots/<版本号>/`。分享前检查敏感信息。若无法截图，说明原因，不用旧版截图代替。
+
+<!-- tone-ui:start -->
+## Tone UI v1.3 Guardrails (SSOT: https://tonenote.chendahuang.com)
+
+- **P0 (Veto)**: `P0-01` Cut non-essentials · `P0-02` 1 concern/screen · `P0-03` Work first; silent defaults · `P0-04` Space > borders; overlay glass · `P0-05` 1 CTA; 90/9/1 · `P0-06` Icons/form before prose · `P0-07` No filler/`01 ·`/`Acme`; `<Verb> <Obj>`.
+- **P1 (Floor)**: `P1-08` `⌘K`/`Esc`/`Delete`≠`Remove` · `P1-09` `<=250ms` top-align `tabular-nums` · `P1-10` No `alert`/`confirm`, Undo · `P1-11` AA `>=12px` `.tone-focus` `44px` `16px` IME.
+- **Context**: Run `node ~/.agents/skills/tone-ui/scripts/tone.mjs start` | `lite` | `principles` (caps: <=2 L1/8KB, <=4 APIs/10KB, 1 recipe). Never dump `tokens.css`/`docs/*`.
+- **Redlines**: `--tone-*` only, `400/500/600`, `>=12px`, no `transition-all`/`@radix-ui/*`/`asChild`, no raw controls (`TONE-019`) or nested cards (`TONE-020`).
+- **Gate**: `node ~/.agents/skills/tone-ui/scripts/tone.mjs audit web/ --align --receipt` (`MUST: 0`, `TONE-001`–`TONE-024`) + `verify --review-pack --motion`.
+<!-- tone-ui:end -->

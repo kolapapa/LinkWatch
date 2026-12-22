@@ -32,7 +32,7 @@ type snapshot struct {
 	Next, Updated                int64
 	Route, Message, Warning      string
 	Count                        int
-	Login, NeedsInstall          bool
+	Login, NeedsInstall, Preview bool
 	Mac, Version                 string
 }
 type engine struct {
